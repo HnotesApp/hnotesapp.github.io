@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>HNotes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#065A7E">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.webmanifest" id="mf">
+<link rel="icon" type="image/png" href="icons/gold-192.png">
+<link rel="apple-touch-icon" href="icons/gold-apple.png" id="ati">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HNotes" id="amt">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{--deep:#065A7E;--royal:#297EBB;--pm:#ECBC5C;--ph:#FCE7A9;--pl:#C8982F;--pi:#3a2c05;--bg:#F3F8FA;--ink:#14323f;--muted:#587380;--line:#dce8ed;--white:#FDFEFD}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic","Noto Naskh Arabic",Tahoma,"Helvetica Neue",Arial,sans-serif;line-height:1.7}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--pm);outline-offset:2px;border-radius:8px}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+.screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 24px) 24px calc(env(safe-area-inset-bottom,0px) + 24px);text-align:center;color:#fff;overflow-y:auto;background:radial-gradient(circle at 12% 16%,rgba(255,255,255,.16),transparent 36%),radial-gradient(circle at 90% 88%,rgba(255,255,255,.12),transparent 42%),linear-gradient(135deg,#043f58 0%,var(--deep) 40%,var(--royal) 100%)}
+.screen h1{margin:6px 0 0;font-size:clamp(1.25rem,1.05rem + 1.2vw,1.6rem);font-weight:700}
+.screen p{margin:0;max-width:30em;font-size:clamp(1rem,.95rem + .5vw,1.2rem);color:#e6f1f6}
+.brandcard{display:flex;align-items:center;justify-content:center;background:var(--white);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:12px 22px;margin-bottom:6px}
+.brand{display:inline-flex;flex-direction:column;align-items:center;gap:.12em;line-height:1;direction:ltr;font-size:1.5rem}
+.brand svg{width:2.9em;height:2.2em;display:block}
+.brand b{font-family:Georgia,"Times New Roman",serif;font-weight:800;font-size:1em;letter-spacing:-.01em;color:var(--deep)}
+.college{margin:0;font-weight:700;letter-spacing:.02em;color:var(--ph)}
+.btn{min-height:50px;min-width:11em;padding:.55em 1.8em;border-radius:14px;border:1.5px solid transparent;font-weight:700;font-size:1.05rem}
+.btn.gold{background:var(--pm);border-color:var(--pm);color:var(--pi)}
+.btn.plain{background:transparent;border-color:rgba(255,255,255,.5);color:#fff}
+.btn:disabled{opacity:.55}
+.lang{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);inset-inline-end:14px;min-height:40px;min-width:3.2em;padding:.2em .9em;border-radius:12px;border:1.5px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;font-weight:700}
+.steps{max-width:26em;text-align:start;background:rgba(255,255,255,.12);border-radius:14px;padding:12px 18px;margin:4px 0}
+.steps ol{margin:0;padding-inline-start:1.4em}
+.steps li{margin:.3em 0}
+.steps .warn{margin:.6em 0 0;color:var(--ph);font-weight:700}
+.steps svg{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hint{max-width:28em;font-size:.98rem!important;background:rgba(255,255,255,.12);border-radius:14px;padding:10px 16px}
+#permgate{z-index:34}
+.btn.big{min-height:60px;font-size:1.15rem;padding:.6em 2em}
+#player{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20;background:#fff}
+#wm{position:fixed;inset:0;z-index:25;pointer-events:none;background-repeat:repeat}
+#upd{z-index:40}
+.spinner{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;animation:spn .9s linear infinite}
+@keyframes spn{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:2.4s}}
+#load{position:fixed;inset:0;z-index:30;overflow:hidden;opacity:1;transition:opacity .35s ease}
+#scrim{position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,#4b4d50,#171819 72%);will-change:opacity}
+#core{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+#core svg{width:4.6rem;height:3.5rem;filter:grayscale(1)}
+#core b{margin-top:.35rem;font-family:Georgia,"Times New Roman",serif;font-weight:800;font-size:1.7rem;color:#cfd2d4;direction:ltr;letter-spacing:-.01em}
+#orbs{position:absolute;inset:0;pointer-events:none}
+.spin{position:absolute;left:50%;top:50%;width:0;height:0;will-change:transform}
+.s0{animation:sp 14s linear infinite}
+.s1{animation:sp 19s linear infinite reverse}
+@keyframes sp{to{transform:rotate(360deg)}}
+.orb{position:absolute;left:0;top:0;border-radius:50%;will-change:transform,opacity}
+@media (prefers-reduced-motion:no-preference){#core{animation:breathe 2.6s ease-in-out infinite}@keyframes breathe{50%{opacity:.72}}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+
+<noscript><p style="padding:24px;text-align:center">فعّل JavaScript لفتح الموقع.</p></noscript>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="bk" viewBox="0 0 64 48">
+<path d="M1 12C12 9 25 10 32 15C39 10 52 9 63 12L63 41C52 38 39 39 32 44C25 39 12 38 1 41Z" style="fill:#065A7E"/>
+<path d="M4 11.2C13 8.8 25 9.6 32 14.6L32 40.6C25 36 13 35.4 4 37.8Z" style="fill:#297EBB"/>
+<path d="M60 11.2C51 8.8 39 9.6 32 14.6L32 40.6C39 36 51 35.4 60 37.8Z" style="fill:#297EBB;opacity:.86"/>
+<path d="M8 16C14 14.6 22 15 28 18M8 22C14 20.6 22 21 28 24M8 28C14 26.6 22 27 28 30M56 16C50 14.6 42 15 36 18M56 22C50 20.6 42 21 36 24M56 28C50 26.6 42 27 36 30" style="fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;opacity:.7"/>
+<path d="M29.8 38L29.8 47.5L32 45.3L34.2 47.5L34.2 38Z" style="fill:var(--pl)"/>
+</symbol></defs></svg>
+
+<div id="frameHost"></div>
+
+<section id="gate" class="screen" hidden>
+  <button id="gLang" class="lang" type="button"></button>
+  <div class="brandcard"><div class="brand" role="img" aria-label="HNotes"><svg viewBox="0 0 64 48" aria-hidden="true"><use href="#bk"/></svg><b>HNotes</b></div></div>
+  <p id="gName" class="college" hidden></p>
+  <h1 id="gT"></h1>
+  <p id="gB"></p>
+  <button id="gBtn" class="btn gold" type="button"></button>
+  <div id="gSteps" class="steps" hidden></div>
+  <p id="gHint" class="hint" hidden></p>
+  <button id="gCopy" class="btn plain" type="button" hidden></button>
+</section>
+
+<section id="msg" class="screen" role="alert" hidden>
+  <button id="mLang" class="lang" type="button"></button>
+  <div class="brandcard"><div class="brand" role="img" aria-label="HNotes"><svg viewBox="0 0 64 48" aria-hidden="true"><use href="#bk"/></svg><b>HNotes</b></div></div>
+  <h1 id="msgT"></h1>
+  <p id="msgB"></p>
+  <button id="msgBtn" class="btn gold" type="button"></button>
+  <button id="msgOpen" class="btn plain" type="button" hidden></button>
+</section>
+
+<section id="fold" class="screen" hidden>
+  <button id="fLang" class="lang" type="button"></button>
+  <div class="brandcard"><div class="brand" role="img" aria-label="HNotes"><svg viewBox="0 0 64 48" aria-hidden="true"><use href="#bk"/></svg><b>HNotes</b></div></div>
+  <h1 id="fT"></h1>
+  <p id="fB"></p>
+  <p id="fE" class="hint" hidden></p>
+  <button id="fBtn" class="btn gold" type="button"></button>
+  <button id="fSkip" class="btn plain" type="button" hidden></button>
+</section>
+
+<section id="permgate" class="screen" role="alertdialog" hidden>
+  <button id="pLang" class="lang" type="button"></button>
+  <div class="brandcard"><div class="brand" role="img" aria-label="HNotes"><svg viewBox="0 0 64 48" aria-hidden="true"><use href="#bk"/></svg><b>HNotes</b></div></div>
+  <h1 id="pT"></h1>
+  <p id="pB"></p>
+  <button id="pBtn" class="btn gold big" type="button"></button>
+  <p id="pE" class="hint" hidden></p>
+  <button id="pSkip" class="btn plain" type="button" hidden></button>
+</section>
+
+<section id="upd" class="screen" role="status" hidden>
+  <div class="spinner" aria-hidden="true"></div>
+  <h1 id="uT"></h1>
+  <p id="uB"></p>
+</section>
+
+<div id="load" aria-hidden="true" hidden>
+  <div id="scrim"></div>
+  <div id="core"><svg viewBox="0 0 64 48"><use href="#bk"/></svg><b>HNotes</b></div>
+  <div id="orbs"></div>
+</div>
+
+<script src="calc.js"></script>
+<script src="dash.js"></script>
+<script>
+(() => {
+  'use strict';
+  if (window.top !== window.self) { try { document.body.textContent = ''; } catch (e) {} return; }
+
+  const APP_URL = 'https://script.google.com/macros/s/AKfycbx3tkCP52RopE0QDzX5uRGFVnUh_edhz56ydOR2AkRyABl4D__RQ3x_0yu6ER6voySZ/exec';
+  const READY_TIMEOUT = 35000;
+  const TARGETS_WAIT = 3000;
+  const HOLD = 600;
+
+  const $ = id => document.getElementById(id);
+  const get = k => { try { return window.localStorage.getItem(k); } catch (e) { return null; } };
+  const put = (k, v) => { try { window.localStorage.setItem(k, v); } catch (e) {} };
+  const del = k => { try { window.localStorage.removeItem(k); } catch (e) {} };
+
+  const UA = navigator.userAgent || '';
+  const IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ANDROID = /Android/i.test(UA);
+  const MOBILE = IOS || ANDROID;
+  const folderSupported = () => {
+    try {
+      if (IOS || !window.isSecureContext || typeof window.showDirectoryPicker !== 'function') return false;
+      const D = window.FileSystemDirectoryHandle && window.FileSystemDirectoryHandle.prototype;
+      const F = window.FileSystemFileHandle && window.FileSystemFileHandle.prototype;
+      return !!(D && F && ['getFileHandle', 'removeEntry', 'queryPermission', 'requestPermission'].every(k => typeof D[k] === 'function') && typeof F.createWritable === 'function');
+    } catch (e) { return false; }
+  };
+  const INAPP = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|WhatsApp|Telegram|; wv\)/i.test(UA);
+  const ANDROID_OK = ANDROID && !INAPP && /Chrome\/|SamsungBrowser\//.test(UA) && !/OPR\/|Opera|Firefox|UCBrowser|Vivaldi/.test(UA);
+  const IOS_OK = IOS && !INAPP && !/FxiOS/.test(UA);
+  const FULL = () => MOBILE || isStandalone();
+  const caps = () => (FULL() ? { kv: true, snap: true, dl: true } : {});
+  const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const isStandalone = () => {
+    try {
+      return window.navigator.standalone === true ||
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: fullscreen)').matches ||
+        window.matchMedia('(display-mode: minimal-ui)').matches;
+    } catch (e) { return false; }
+  };
+
+  const GOLD = { id: 'gold', main: '#ECBC5C', hi: '#FCE7A9', lo: '#C8982F', a: '#E3AE42', b: '#B8861F', ink: '#3a2c05' };
+  const PAL_IDS = ['gold', 'orange', 'coral', 'pink', 'lavender', 'aqua', 'mint', 'lime', 'silver', 'ivory'];
+  const HEX = /^#[0-9a-fA-F]{6}$/;
+
+  const T = {
+    ar: {
+      gateT: 'ثبّت التطبيق للمتابعة',
+      gateB: 'يعمل الموقع من التطبيق المثبّت فقط.',
+      install: 'ثبّت التطبيق',
+      open: 'افتح التطبيق',
+      prep: 'جارٍ التجهيز…',
+      openHint: 'التطبيق مثبّت على هاتفك. افتحه من أيقونته على الشاشة الرئيسية أو من قائمة التطبيقات. وإن كنت داخل Chrome فاضغط ⋮ ثم «فتح في التطبيق».',
+      manualHint: 'إن لم يظهر مربع التثبيت فافتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق». وإن كان التطبيق مثبّتاً فافتحه من أيقونته.',
+      iosT: 'تثبيت التطبيق على آيفون',
+      iosSteps: ['اضغط زر المشاركة <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> في أسفل Safari.', 'اختر «إضافة إلى الشاشة الرئيسية».', 'اضغط «إضافة».', 'أغلق Safari وافتح التطبيق من الأيقونة الجديدة.'],
+      iosWarn: 'إن كانت عندك أيقونة قديمة للتطبيق فاحذفها أولاً قبل التثبيت.',
+      extT: 'افتح الرابط في متصفح مناسب',
+      extAndroid: 'افتح هذا الرابط في Chrome لتثبيت التطبيق.',
+      extIos: 'افتح هذا الرابط في Safari لتثبيت التطبيق.',
+      copy: 'نسخ الرابط',
+      copied: 'تم نسخ الرابط',
+      retry: 'إعادة المحاولة',
+      offlineT: 'لا يوجد اتصال بالإنترنت',
+      offlineB: 'تأكد من اتصالك ثم أعد المحاولة.',
+      siteT: 'تعذّر الوصول إلى الموقع',
+      siteB: c => 'تواصل مع ' + c,
+      stallT: 'الخادم لا يستجيب',
+      stallB: 'الإنترنت يعمل لكن الخادم متعثر مؤقتاً. أعد المحاولة أو افتح المحاضرات المحمّلة.',
+      openSaved: 'فتح المحاضرات المحمّلة',
+      contact: 'الإدارة',
+      foldT: 'اختر مجلد التخزين',
+      foldB: 'ستُحفظ فيه محاضراتك المحمّلة وتقدّمك. أنشئ مجلداً جديداً باسم HNotes داخل ذاكرة الهاتف ثم اختره. لا تختر مجلد «التنزيلات» ولا المجلدات الرئيسية.',
+      foldBtn: 'اختر المجلد',
+      foldErr: 'تعذّر استعمال هذا المجلد. أنشئ مجلداً جديداً باسم HNotes واختره.',
+      foldSkip: 'تعذّر الاختيار: استعمل التخزين الداخلي',
+      permT: 'السماح بالوصول إلى محاضراتك المحمّلة',
+      permB: 'اضغط «سماح» ليعمل التطبيق مع محاضراتك المحمّلة، حتى بلا إنترنت.',
+      permBtn: 'اضغط «سماح» للوصول إلى المحتوى المنزَّل',
+      permErr: 'لم يُمنح الإذن بعد. اضغط الزر ثم اختر «سماح» في النافذة التي تظهر.',
+      permSkip: 'استعمال التخزين الداخلي بدلاً من المجلد',
+      installing: 'جارٍ التثبيت…',
+      instHint: 'قد يستغرق التثبيت دقيقة. لا تضغط مرة أخرى. وإن لم تجد الأيقونة بعدها فافتح قائمة Chrome ⋮ واختر «فتح في التطبيق».',
+      updT: 'جارٍ تثبيت تحديث الموقع',
+      updB: 'لحظات من فضلك',
+      wm: n => 'هذا الاختبار خاص بـ ' + n + ' فقط. أي توزيع للمحتوى أو مشاركة للمحتوى أو كلمة السر ستتم محاسبتها.',
+      other: 'EN'
+    },
+    en: {
+      gateT: 'Install the app to continue',
+      gateB: 'The site runs only from the installed app.',
+      install: 'Install the app',
+      open: 'Open the app',
+      prep: 'Preparing…',
+      openHint: 'The app is installed on your phone. Open it from its icon on the home screen or from the app list. In Chrome you can also tap ⋮ then “Open in app”.',
+      manualHint: 'If the install box does not appear, open the Chrome menu ⋮ and choose “Install app”. If it is already installed, open it from its icon.',
+      iosT: 'Install the app on iPhone',
+      iosSteps: ['Tap the Share button <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> at the bottom of Safari.', 'Choose “Add to Home Screen”.', 'Tap “Add”.', 'Close Safari and open the app from the new icon.'],
+      iosWarn: 'If you already have an old icon of this app, delete it first before installing.',
+      extT: 'Open the link in a suitable browser',
+      extAndroid: 'Open this link in Chrome to install the app.',
+      extIos: 'Open this link in Safari to install the app.',
+      copy: 'Copy link',
+      copied: 'Link copied',
+      retry: 'Try again',
+      offlineT: 'No internet connection',
+      offlineB: 'Check your connection and try again.',
+      siteT: 'The site cannot be reached',
+      siteB: c => 'Contact ' + c,
+      stallT: 'The server is not responding',
+      stallB: 'Your internet works, but the server is temporarily stuck. Try again or open your downloaded lectures.',
+      openSaved: 'Open downloaded lectures',
+      contact: 'the administration',
+      foldT: 'Choose a storage folder',
+      foldB: 'Your downloaded lectures and progress are saved there. Create a new folder named HNotes in your phone storage, then choose it. Do not choose Downloads or a main folder.',
+      foldBtn: 'Choose folder',
+      foldErr: 'This folder cannot be used. Create a new folder named HNotes and choose it.',
+      foldSkip: 'Cannot choose: use internal storage',
+      permT: 'Allow access to your downloaded lectures',
+      permB: 'Tap “Allow” so the app can work with your downloaded lectures, even offline.',
+      permBtn: 'Tap “Allow” to access the downloaded content',
+      permErr: 'Permission was not granted yet. Tap the button, then choose “Allow” in the window that appears.',
+      permSkip: 'Use internal storage instead of the folder',
+      installing: 'Installing…',
+      instHint: 'Installing can take a minute. Do not tap again. If you cannot find the icon afterwards, open the Chrome menu ⋮ and choose “Open in app”.',
+      updT: 'Installing a site update',
+      updB: 'Just a moment',
+      wm: n => 'This content is for ' + n + ' only. Any distribution of the content, sharing it, or sharing the password will be held accountable.',
+      other: 'ع'
+    }
+  };
+
+  let LANG = get('hn_m_hn_lang') === 'en' ? 'en' : 'ar';
+  const tr = () => T[LANG];
+  const setLang = l => {
+    LANG = l;
+    put('hn_m_hn_lang', l);
+    document.documentElement.lang = l;
+    document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
+    paintGate();
+    paintMsg();
+    paintPerm();
+    HNDash.relabel();
+  };
+
+  const memStore = {};
+  const dbp = new Promise(res => {
+    try {
+      const r = indexedDB.open('hn-shell', 3);
+      r.onupgradeneeded = () => { ['kv', 'snap', 'cfg', 'files', 'prog', 'handles', 'keys', 'meta'].forEach(n => { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }); };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+      r.onblocked = () => res(null);
+    } catch (e) { res(null); }
+  });
+  const idb = (store, mode, fn) => dbp.then(d => {
+    if (!d) return undefined;
+    return new Promise(res => {
+      try {
+        const t = d.transaction(store, mode);
+        const q = fn(t.objectStore(store));
+        t.oncomplete = () => res(q ? q.result : undefined);
+        t.onerror = () => res(undefined);
+        t.onabort = () => res(undefined);
+      } catch (e) { res(undefined); }
+    });
+  });
+  const dbGet = async (s, k) => {
+    const v = await idb(s, 'readonly', o => o.get(k));
+    return v === undefined ? memStore[s + ':' + k] : v;
+  };
+  const dbPut = async (s, k, v) => {
+    memStore[s + ':' + k] = v;
+    await idb(s, 'readwrite', o => o.put(v, k));
+  };
+
+  const dbDel = async (s, k) => {
+    delete memStore[s + ':' + k];
+    await idb(s, 'readwrite', o => o.delete(k));
+  };
+  const dbAll = async s => {
+    const keys = await idb(s, 'readonly', o => o.getAllKeys());
+    const vals = await idb(s, 'readonly', o => o.getAll());
+    const out = {};
+    (keys || []).forEach((k, i) => { out[k] = vals[i]; });
+    return out;
+  };
+
+  let ID = { pal: GOLD, nameEn: '', short: '', contact: '' };
+  let SNAP_CT = '';
+
+  const palOk = p => p && typeof p === 'object' && PAL_IDS.indexOf(p.id) >= 0 && ['main', 'hi', 'lo', 'a', 'b', 'ink'].every(k => HEX.test(p[k] || ''));
+
+  const labelOf = () => {
+    const s = (ID.short || ID.nameEn || '').trim();
+    if (!s) return '';
+    if (ID.short || s.length <= 12) return s;
+    const w = s.split(/\s+/).filter(Boolean);
+    const ini = w.map(x => x[0].toUpperCase()).join('');
+    if (w.length >= 3) return ini;
+    return w[0].length <= 10 ? w[0] : ini;
+  };
+
+  const contactName = () => ID.contact || SNAP_CT || tr().contact;
+
+  const applyIdentity = () => {
+    const p = ID.pal, r = document.documentElement.style;
+    r.setProperty('--pm', p.main); r.setProperty('--ph', p.hi); r.setProperty('--pl', p.lo); r.setProperty('--pi', p.ink);
+    $('ati').href = 'icons/' + p.id + '-apple.png';
+    $('amt').content = labelOf() || 'HNotes';
+    const n = $('gName');
+    n.textContent = ID.nameEn || '';
+    n.hidden = !ID.nameEn;
+  };
+
+  const cleanCfg = o => {
+    if (!o || o.ok !== true || !palOk(o.pal)) return null;
+    const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n) : '');
+    return { pal: o.pal, nameEn: str(o.nameEn, 60), short: str(o.short, 14), contact: str(o.ct, 30) };
+  };
+
+  const fetchJson = (url, ms) => {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = setTimeout(() => { if (ctl) ctl.abort(); }, ms);
+    return fetch(url, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
+      .then(r => r.json())
+      .then(v => { clearTimeout(t); return v; }, e => { clearTimeout(t); throw e; });
+  };
+
+  const refreshCfg = async () => {
+    if (navigator.onLine === false) return false;
+    try {
+      const raw = await fetchJson(APP_URL + (APP_URL.indexOf('?') >= 0 ? '&' : '?') + 'cfg=1', 8000);
+      const c = cleanCfg(raw);
+      if (!c) return false;
+      const changed = JSON.stringify(c) !== JSON.stringify({ pal: ID.pal, nameEn: ID.nameEn, short: ID.short, contact: ID.contact });
+      ID = c;
+      await dbPut('cfg', 'main', Object.assign({}, c, { label: labelOf() }));
+      applyIdentity();
+      if (changed) { gateManifest(); paintGate(); }
+      return true;
+    } catch (e) { return false; }
+  };
+
+  const ready0 = (async () => {
+    const c = await dbGet('cfg', 'main');
+    if (c && palOk(c.pal)) { ID = { pal: c.pal, nameEn: c.nameEn || '', short: c.short || '', contact: c.contact || '' }; }
+    const s = await dbGet('snap', 'main');
+    if (s && typeof s.html === 'string') {
+      const m = s.html.match(/"ct":"((?:[^"\\]|\\.)*)"/);
+      if (m) { try { SNAP_CT = JSON.parse('"' + m[1] + '"'); } catch (e) {} }
+    }
+    applyIdentity();
+  })();
+
+  const G = { deferred: null, installed: false, installing: false, idReady: false, waited: false, open: false, mfTag: '', waitT: 0, instT: 0 };
+
+  const gateManifest = () => {
+    if (!ANDROID_OK || isStandalone()) return;
+    const label = labelOf(), tag = ID.pal.id + '.' + encodeURIComponent(label);
+    if (tag === G.mfTag || (ID.pal.id === 'gold' && !label)) return;
+    G.mfTag = tag;
+    const old = $('mf'), l = document.createElement('link');
+    l.rel = 'manifest'; l.id = 'mf'; l.href = 'manifest.webmanifest?i=' + tag;
+    G.deferred = null;
+    old.replaceWith(l);
+    G.waited = false;
+    clearTimeout(G.waitT);
+    G.waitT = setTimeout(() => { G.waited = true; paintGate(); }, 3500);
+    paintGate();
+  };
+
+  const showGate = () => {
+    $('gate').hidden = false;
+    document.documentElement.lang = LANG;
+    document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+    paintGate();
+    ready0.then(() => { gateManifest(); paintGate(); });
+    if (ANDROID_OK) {
+      const done = () => { G.idReady = true; paintGate(); };
+      Promise.race([refreshCfg(), new Promise(r => setTimeout(r, 3500))]).then(done, done);
+      if (typeof navigator.getInstalledRelatedApps === 'function') {
+        navigator.getInstalledRelatedApps().then(r => { if (r && r.length) { G.installed = true; paintGate(); } }, () => {});
+      }
+      setTimeout(() => { if (!G.deferred && get('hn_inst') === '1') { G.installed = true; paintGate(); } }, 2500);
+    } else {
+      refreshCfg();
+    }
+  };
+
+  const copyLink = () => {
+    const url = location.href;
+    const done = () => { $('gCopy').textContent = tr().copied; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => {});
+    else {
+      const t = document.createElement('textarea');
+      t.value = url; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      t.remove();
+    }
+  };
+
+  const paintGate = () => {
+    if ($('gate').hidden) return;
+    const t = tr(), btn = $('gBtn'), steps = $('gSteps'), hint = $('gHint'), copy = $('gCopy');
+    $('gLang').textContent = t.other;
+    $('gT').textContent = t.gateT;
+    $('gB').textContent = t.gateB;
+    copy.hidden = true; steps.hidden = true; hint.hidden = true; btn.hidden = false; btn.disabled = false;
+    if (!(IOS ? IOS_OK : ANDROID_OK)) {
+      $('gT').textContent = t.extT;
+      $('gB').textContent = IOS ? t.extIos : t.extAndroid;
+      btn.hidden = true;
+      copy.hidden = false;
+      copy.textContent = t.copy;
+      return;
+    }
+    if (IOS) {
+      btn.textContent = t.install;
+      if (G.open) {
+        steps.innerHTML = '<ol>' + t.iosSteps.map(s => '<li>' + s + '</li>').join('') + '</ol><p class="warn">' + t.iosWarn + '</p>';
+        steps.hidden = false;
+      }
+      return;
+    }
+    if (G.installing) {
+      btn.textContent = t.installing;
+      btn.disabled = true;
+      hint.textContent = t.instHint; hint.hidden = false;
+    } else if (G.installed) {
+      btn.textContent = t.open;
+      if (G.open) { hint.textContent = t.openHint; hint.hidden = false; }
+    } else if (G.deferred) {
+      btn.textContent = t.install;
+    } else if (G.idReady && G.waited) {
+      btn.textContent = t.install;
+      if (G.open) { hint.textContent = t.manualHint; hint.hidden = false; }
+    } else {
+      btn.textContent = t.prep;
+      btn.disabled = true;
+    }
+  };
+
+  $('gBtn').addEventListener('click', () => {
+    if (IOS) { G.open = !G.open; paintGate(); return; }
+    if (!G.installed && G.deferred) {
+      const d = G.deferred;
+      G.deferred = null;
+      d.prompt();
+      d.userChoice.then(c => {
+        if (c && c.outcome === 'accepted') {
+          put('hn_inst', '1');
+          G.installing = true;
+          clearTimeout(G.instT);
+          G.instT = setTimeout(() => { G.installing = false; paintGate(); }, 120000);
+        }
+        paintGate();
+      }, () => paintGate());
+      paintGate();
+      return;
+    }
+    G.open = !G.open;
+    paintGate();
+  });
+  $('gCopy').addEventListener('click', copyLink);
+  $('gLang').addEventListener('click', () => setLang(LANG === 'ar' ? 'en' : 'ar'));
+  $('mLang').addEventListener('click', () => setLang(LANG === 'ar' ? 'en' : 'ar'));
+
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    del('hn_inst');
+    G.installed = false;
+    G.deferred = e;
+    paintGate();
+  });
+  window.addEventListener('appinstalled', () => {
+    put('hn_inst', '1');
+    clearTimeout(G.instT);
+    G.installing = false; G.installed = true; G.deferred = null;
+    paintGate();
+  });
+
+  let attempt = 0, ready = false, failed = false, timer = 0, msgKind = '', mode = '';
+  let curSnapKey = '';
+
+  const frameHost = $('frameHost');
+  const unmountFrame = () => { frameHost.textContent = ''; };
+  const newFrame = () => {
+    unmountFrame();
+    const f = document.createElement('iframe');
+    f.id = 'app'; f.title = 'HNotes';
+    f.setAttribute('allow', 'clipboard-write');
+    frameHost.appendChild(f);
+    return f;
+  };
+  const mountLive = () => { mode = 'live'; newFrame().src = APP_URL; };
+  const mountSnap = s => {
+    mode = 'snap';
+    const flag = '<' + 'script>window.__OFFLINE__=true<\/script>';
+    const html = /<head[^>]*>/i.test(s.html) ? s.html.replace(/<head[^>]*>/i, m => m + flag) : flag + s.html;
+    newFrame().srcdoc = html;
+  };
+
+  const paintMsg = () => {
+    if ($('msg').hidden) return;
+    const t = tr();
+    $('mLang').textContent = t.other;
+    $('msgBtn').textContent = t.retry;
+    if (msgKind === 'offline') { $('msgT').textContent = t.offlineT; $('msgB').textContent = t.offlineB; }
+    else if (msgKind === 'stall') { $('msgT').textContent = t.stallT; $('msgB').textContent = t.stallB; }
+    else { $('msgT').textContent = t.siteT; $('msgB').textContent = t.siteB(contactName()); }
+    $('msgOpen').textContent = t.openSaved;
+    $('msgOpen').hidden = msgKind !== 'stall';
+  };
+  const showMsg = kind => {
+    msgKind = kind;
+    $('msg').hidden = false;
+    paintMsg();
+  };
+  const hideMsg = () => { $('msg').hidden = true; };
+
+  const reach = (url, noCors) => {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = setTimeout(() => { if (ctl) ctl.abort(); }, 7000);
+    const o = { cache: 'no-store' };
+    if (noCors) o.mode = 'no-cors';
+    if (ctl) o.signal = ctl.signal;
+    return fetch(url, o).then(() => { clearTimeout(t); return true; }, () => { clearTimeout(t); return false; });
+  };
+
+  let savedSnap = null;
+  const fallback = async kind => {
+    unmountFrame();
+    const s = await dbGet('snap', 'main');
+    savedSnap = s && typeof s.html === 'string' && caps().snap ? s : null;
+    if (savedSnap && kind === 'offline') { mountSnap(savedSnap); armTimer(attempt, false); return; }
+    loadHide(true);
+    showMsg(savedSnap ? 'stall' : kind);
+  };
+  const fail = kind => {
+    if (failed) return;
+    failed = true; clearTimeout(timer);
+    fallback(kind).then(() => { failed = false; });
+  };
+  const classify = my => {
+    reach('ping.txt?t=' + Date.now(), false).then(own => {
+      if (ready || my !== attempt) return;
+      fail(own ? 'site' : 'offline');
+    });
+  };
+  const armTimer = (my, live) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (ready || my !== attempt) return;
+      if (live) classify(my); else { loadHide(true); unmountFrame(); showMsg('site'); }
+    }, live ? READY_TIMEOUT : 10000);
+  };
+
+  const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+
+  const start = opts => {
+    if (PL.open) { PL.reload = true; return; }
+    attempt++;
+    const my = attempt;
+    ready = false; failed = false;
+    clearTimeout(timer);
+    hideMsg();
+    const quiet = !!(opts && opts.quiet);
+    loadShow(!quiet && !REDUCED && get('hn_lf') !== todayKey());
+    if (navigator.onLine === false) { fail('offline'); return; }
+    mountLive();
+    reach('https://script.google.com/robots.txt', true).then(ok => {
+      if (!ok && !ready && my === attempt && mode === 'live') classify(my);
+    });
+    armTimer(my, true);
+  };
+
+  const L = { on: false, full: false, go: false, readyAt: 0, rects: null, rectsAt: 0, orbs: [], gen: 0, timer: 0 };
+  const DEFAULT_ORBS = () => [ '#065A7E', '#297EBB', ID.pal.main, ID.pal.lo, ID.pal.hi, ID.pal.a, ID.pal.b, '#C9A24B', '#a8362f', '#3FA56A' ];
+  const colorOk = c => typeof c === 'string' && /^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]+\))$/.test(c.trim());
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const dot = c => 'radial-gradient(circle,' + c + ' 0,' + c + ' 58%,transparent 70%)';
+
+  function loadShow(full) {
+    const el = $('load'), host = $('orbs');
+    L.gen++;
+    clearTimeout(L.timer);
+    L.on = true; L.full = full; L.go = false; L.readyAt = 0; L.rects = null; L.rectsAt = 0;
+    el.style.transition = 'none'; el.style.opacity = '1'; el.hidden = false;
+    void el.offsetWidth;
+    el.style.transition = '';
+    $('scrim').getAnimations().forEach(a => a.cancel());
+    $('core').getAnimations().forEach(a => { if (!a.animationName) a.cancel(); });
+    $('core').style.opacity = '';
+    host.textContent = '';
+    const groups = [0, 1].map(k => { const d = document.createElement('div'); d.className = 'spin s' + k; host.appendChild(d); return d; });
+    const base = Math.min(window.innerWidth, window.innerHeight) * 0.36;
+    L.orbs = DEFAULT_ORBS().map((c, i) => {
+      const k = i % 2, d = 18 + (i % 4) * 5, r = base * (0.8 + (i % 5) * 0.08), a = (i >> 1) * 72 + k * 24;
+      const n = document.createElement('div');
+      n.className = 'orb';
+      n.style.width = n.style.height = d + 'px';
+      n.style.margin = (-d / 2) + 'px';
+      n.style.background = dot(c);
+      n.style.transform = 'rotate(' + a + 'deg) translateX(' + r + 'px)';
+      groups[k].appendChild(n);
+      return { n, d, tx: 0, ty: 0, R: 0, done: false };
+    });
+  }
+
+  function dashSoon() { if (isStandalone()) setTimeout(() => HNDash.autoShow(), 200); }
+
+  function loadHide(now) {
+    const el = $('load'), g = ++L.gen;
+    clearTimeout(L.timer);
+    L.on = false;
+    if (now) { el.hidden = true; return; }
+    el.style.opacity = '0';
+    setTimeout(() => { if (L.gen === g) el.hidden = true; }, 380);
+  }
+
+  function schedule() {
+    if (!L.on || !L.full || L.go || !L.readyAt || !L.rects) return;
+    clearTimeout(L.timer);
+    const wait = Math.max(0, Math.max(L.readyAt, L.rectsAt) + HOLD - performance.now()), g = L.gen;
+    L.timer = setTimeout(() => { if (L.gen === g) fly(); }, wait);
+  }
+
+  function onSiteReady() {
+    if (!L.on || L.readyAt) return;
+    L.readyAt = performance.now();
+    const g = L.gen;
+    if (!L.full) { L.timer = setTimeout(() => { if (L.gen === g) { loadHide(false); dashSoon(); } }, 150); return; }
+    L.timer = setTimeout(() => { if (L.gen === g && !L.go) { loadHide(false); dashSoon(); } }, TARGETS_WAIT);
+    schedule();
+  }
+
+  function onTargets(rects) {
+    if (!L.on || !L.full || L.rects) return;
+    const list = (Array.isArray(rects) ? rects : []).filter(r => r && [r.x, r.y, r.w, r.h].every(v => typeof v === 'number' && isFinite(v))).slice(0, 10);
+    if (!list.length) return;
+    const W = window.innerWidth, H = window.innerHeight;
+    L.rects = list;
+    L.rectsAt = performance.now();
+    L.orbs.forEach((o, i) => {
+      const r = list[i % list.length];
+      o.tx = (r.x + r.w / 2) * W; o.ty = (r.y + r.h / 2) * H;
+      o.R = Math.min(250, Math.hypot(r.w * W, r.h * H) / 2 + 70);
+      if (colorOk(r.color)) o.n.style.background = dot(r.color.trim());
+    });
+    schedule();
+  }
+
+  function fly() {
+    if (!L.on || L.go) return;
+    L.go = true;
+    const host = $('orbs'), g = L.gen;
+    const from = L.orbs.map(o => { const b = o.n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    L.orbs.forEach(o => { o.n.style.margin = '0'; o.n.style.transform = 'none'; host.appendChild(o.n); });
+    host.querySelectorAll('.spin').forEach(s => s.remove());
+    const at = (o, x, y, s) => 'translate(' + (x - o.d / 2) + 'px,' + (y - o.d / 2) + 'px) scale(' + s + ')';
+    L.orbs.forEach((o, i) => {
+      const x0 = from[i].x, y0 = from[i].y, dx = o.tx - x0, dy = o.ty - y0, len = Math.hypot(dx, dy) || 1;
+      const bend = rnd(28, 80) * (Math.random() < 0.5 ? -1 : 1);
+      const mx = x0 + dx * 0.5 - dy / len * bend, my = y0 + dy * 0.5 + dx / len * bend;
+      const move = o.n.animate(
+        [{ transform: at(o, x0, y0, 1) }, { transform: at(o, mx, my, 1.12), offset: 0.5 }, { transform: at(o, o.tx, o.ty, 0.9) }],
+        { duration: rnd(620, 880), delay: i * 40 + rnd(0, 140), easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'both' }
+      );
+      move.onfinish = () => {
+        const S = o.R * 2 / o.d;
+        const bloom = o.n.animate(
+          [{ transform: at(o, o.tx, o.ty, 0.9), opacity: 0.95 }, { transform: at(o, o.tx, o.ty, S), opacity: 0 }],
+          { duration: rnd(480, 620), easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' }
+        );
+        bloom.onfinish = () => {
+          o.done = true;
+          if (L.gen === g && L.orbs.every(q => q.done)) { put('hn_lf', todayKey()); loadHide(true); dashSoon(); }
+        };
+      };
+    });
+    $('scrim').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, delay: 520, easing: 'ease-in-out', fill: 'forwards' });
+    $('core').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: 'forwards' });
+  }
+
+  const okLid = s => typeof s === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(s);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const u8 = b => (b instanceof Uint8Array ? b : new Uint8Array(b));
+  const hex = b => Array.from(u8(b), x => x.toString(16).padStart(2, '0')).join('');
+  const rid = () => hex(crypto.getRandomValues(new Uint8Array(12)));
+  const sha256 = async v => hex(await crypto.subtle.digest('SHA-256', typeof v === 'string' ? enc.encode(v) : v));
+
+  const ST = { mode: 'idb', handle: null, perm: 'granted', pending: [] };
+  const chain = { p: Promise.resolve() };
+  const enqueue = fn => {
+    const r = chain.p.then(fn);
+    chain.p = r.then(() => {}, () => {});
+    return r;
+  };
+  const dlRun = (p, cb, empty) => { p.then(cb, () => cb(empty)); };
+
+  let keyP = null;
+  const getKey = () => keyP || (keyP = (async () => {
+    let k = await dbGet('keys', 'main');
+    if (!k) {
+      k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      await dbPut('keys', 'main', k);
+    }
+    return k;
+  })());
+  const encryptBytes = async bytes => {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await getKey(), bytes));
+    const out = new Uint8Array(12 + ct.length);
+    out.set(iv, 0); out.set(ct, 12);
+    return out;
+  };
+  const decryptBytes = async buf => {
+    const b = u8(buf);
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, await getKey(), b.subarray(12)));
+  };
+
+  const PG = { fails: 0, waiters: [] };
+  const resolveWaiters = () => { PG.waiters.splice(0).forEach(r => r()); };
+  const waitGranted = () => (ST.mode !== 'folder' || ST.perm === 'granted' ? Promise.resolve() : new Promise(r => { PG.waiters.push(r); }));
+  const paintPermText = () => {
+    const t = tr();
+    $('pLang').textContent = t.other;
+    $('pT').textContent = t.permT;
+    $('pB').textContent = t.permB;
+    $('pBtn').textContent = t.permBtn;
+    $('pE').textContent = t.permErr;
+    $('pE').hidden = PG.fails < 1;
+    $('pSkip').textContent = t.permSkip;
+    $('pSkip').hidden = PG.fails < 3;
+  };
+  const paintPerm = () => {
+    const need = ST.mode === 'folder' && !!ST.handle && ST.perm !== 'granted' && FULL();
+    $('permgate').hidden = !need;
+    if (need) paintPermText();
+  };
+  const fsPerm = async ask => {
+    if (ST.mode !== 'folder' || !ST.handle) return true;
+    try {
+      let p = await ST.handle.queryPermission({ mode: 'readwrite' });
+      if (p !== 'granted' && ask) p = await ST.handle.requestPermission({ mode: 'readwrite' });
+      ST.perm = p;
+    } catch (e) { ST.perm = 'prompt'; }
+    paintPerm();
+    return ST.perm === 'granted';
+  };
+
+  const fileWrite = async (name, bytes) => {
+    if (ST.mode === 'folder') {
+      const f = await ST.handle.getFileHandle(name, { create: true });
+      const w = await f.createWritable();
+      await w.write(bytes);
+      await w.close();
+    } else await dbPut('files', name, bytes);
+  };
+  const fileRead = async name => {
+    if (ST.mode === 'folder') {
+      for (let i = 0; i < 3; i++) {
+        try {
+          const f = await ST.handle.getFileHandle(name);
+          return new Uint8Array(await (await f.getFile()).arrayBuffer());
+        } catch (e) {
+          if (e.name === 'NotFoundError' || i === 2) throw e;
+          await wait(400 * (i + 1) * (i + 1));
+        }
+      }
+    }
+    const v = await dbGet('files', name);
+    if (!v) throw new Error('missing');
+    return u8(v);
+  };
+  const fileRemove = async name => {
+    if (ST.mode !== 'folder') { await dbDel('files', name); return; }
+    for (let i = 0; i < 2; i++) {
+      try { await ST.handle.removeEntry(name); return; } catch (e) {
+        if (e.name === 'NotFoundError') return;
+        if (i === 0) await wait(800);
+      }
+    }
+    try {
+      const f = await ST.handle.getFileHandle(name);
+      const w = await f.createWritable({ keepExistingData: false });
+      await w.close();
+    } catch (e) {}
+    const t = (await dbGet('cfg', 'tomb')) || [];
+    if (t.indexOf(name) < 0) { t.push(name); await dbPut('cfg', 'tomb', t); }
+  };
+  const sweepTomb = async () => {
+    const t = await dbGet('cfg', 'tomb');
+    if (!t || !t.length || ST.mode !== 'folder') return;
+    const left = [];
+    for (const n of t) {
+      try { await ST.handle.removeEntry(n); } catch (e) { if (e.name !== 'NotFoundError') left.push(n); }
+    }
+    await dbPut('cfg', 'tomb', left);
+  };
+
+  let CAT = null;
+  const catLoad = async () => CAT || (CAT = (await dbGet('cfg', 'cat')) || { items: {} });
+  const catSave = () => dbPut('cfg', 'cat', CAT);
+  const TEMP_MAX = 20;
+
+  const dlList = async () => {
+    const c = await catLoad();
+    const items = Object.keys(c.items).map(k => ({ id: c.items[k].id, name: c.items[k].name, bytes: c.items[k].bytes, pin: !!c.items[k].pin }));
+    return { items, count: items.length, bytes: items.reduce((a, x) => a + x.bytes, 0) };
+  };
+  const dlVer = async id => {
+    const c = await catLoad();
+    return c.items[id] ? c.items[id].ver : '';
+  };
+  const dlDrop = async id => {
+    const c = await catLoad();
+    const x = c.items[id];
+    if (!x) return;
+    await fileRemove(x.file);
+    delete c.items[id];
+    await catSave();
+  };
+  const dlGet = id => enqueue(async () => {
+    const c = await catLoad(), x = c.items[id];
+    if (!x) return null;
+    if (!(await fsPerm(false))) return null;
+    let raw;
+    try { raw = await fileRead(x.file); } catch (e) { return null; }
+    let plain;
+    try { plain = await decryptBytes(raw); } catch (e) { await dlDrop(id); return null; }
+    x.at = Date.now();
+    catSave();
+    return { data: dec.decode(plain), ver: x.ver };
+  });
+  const evictTemp = async () => {
+    const c = await catLoad();
+    const tmp = Object.keys(c.items).map(k => c.items[k]).filter(x => !x.pin).sort((a, b) => a.at - b.at);
+    while (tmp.length > TEMP_MAX) { await dlDrop(tmp.shift().id); }
+  };
+  const dlPutNow = async d => {
+    const c = await catLoad(), old = c.items[d.id];
+    const plain = enc.encode(d.data);
+    const ct = await encryptBytes(plain);
+    const file = old ? old.file : 'l' + rid() + '.hn';
+    await fileWrite(file, ct);
+    c.items[d.id] = { id: d.id, name: typeof d.name === 'string' ? d.name.slice(0, 200) : '', ver: String(d.ver), bytes: plain.length, pin: !!(d.pin || (old && old.pin)), at: Date.now(), file };
+    await catSave();
+    await evictTemp();
+  };
+  const dlPut = d => enqueue(async () => {
+    if (!(await fsPerm(false))) {
+      ST.pending = ST.pending.filter(x => x.id !== d.id);
+      ST.pending.push(d);
+      return;
+    }
+    await dlPutNow(d);
+  });
+  const dlPin = (id, pin) => enqueue(async () => {
+    const c = await catLoad();
+    if (c.items[id]) { c.items[id].pin = pin; await catSave(); }
+  });
+  const dlDel = id => enqueue(async () => {
+    if (ST.mode === 'folder' && !(await fsPerm(false))) return;
+    await dlDrop(id);
+  });
+  const dlClear = () => enqueue(async () => {
+    if (ST.mode === 'folder' && !(await fsPerm(false))) return;
+    const c = await catLoad();
+    for (const k of Object.keys(c.items)) { await dlDrop(k); }
+  });
+
+  const BK_NAME = 'hnotes-backup.json';
+  let BK = null;
+  const ownerId = async () => {
+    const p = await dbGet('kv', 'pack');
+    return p && typeof p.wm === 'string' ? p.wm : '';
+  };
+  const backupWrite = async () => {
+    if (ST.mode !== 'folder' || !(await fsPerm(false))) return;
+    const owner = await ownerId();
+    if (!owner) return;
+    const all = await dbAll('prog');
+    const body = { owner, saved: Date.now(), lecs: all };
+    const text = JSON.stringify(Object.assign({}, body, { sig: await sha256(JSON.stringify(body)) }));
+    await fileWrite(BK_NAME, enc.encode(text));
+  };
+  const backupLoad = async () => {
+    if (BK !== null || ST.mode !== 'folder' || !(await fsPerm(false))) return;
+    try {
+      const o = JSON.parse(dec.decode(await fileRead(BK_NAME)));
+      const sig = o.sig;
+      delete o.sig;
+      BK = sig && sig === (await sha256(JSON.stringify(o))) ? o : {};
+    } catch (e) { BK = {}; }
+  };
+  const restoreProg = async () => {
+    await enqueue(backupLoad).catch(() => {});
+    const owner = await ownerId();
+    if (!owner || !BK || BK.owner !== owner || !BK.lecs) return;
+    const have = await dbAll('prog');
+    for (const id of Object.keys(BK.lecs)) {
+      if (!have[id] && okLid(id) && BK.lecs[id] && typeof BK.lecs[id] === 'object') await dbPut('prog', id, BK.lecs[id]);
+    }
+  };
+  let backupT = 0;
+  const scheduleBackup = () => {
+    clearTimeout(backupT);
+    backupT = setTimeout(() => { enqueue(backupWrite).catch(() => {}); }, 20000);
+  };
+
+  const flushGrant = async () => {
+    const list = ST.pending;
+    ST.pending = [];
+    await enqueue(sweepTomb).catch(() => {});
+    for (const d of list) { await dlPut(d).catch(() => {}); }
+    restoreProg();
+  };
+  $('pBtn').addEventListener('click', async () => {
+    if (await fsPerm(true)) { PG.fails = 0; flushGrant(); resolveWaiters(); } else { PG.fails++; paintPermText(); }
+  });
+  $('pSkip').addEventListener('click', async () => {
+    ST.mode = 'idb'; ST.handle = null; ST.perm = 'granted';
+    await dbPut('cfg', 'stmode', 'idb');
+    paintPerm();
+    resolveWaiters();
+  });
+  $('pLang').addEventListener('click', () => setLang(LANG === 'ar' ? 'en' : 'ar'));
+
+  const F = { fails: 0 };
+  const paintFold = () => {
+    const t = tr();
+    $('fLang').textContent = t.other;
+    $('fT').textContent = t.foldT;
+    $('fB').textContent = t.foldB;
+    $('fBtn').textContent = t.foldBtn;
+    $('fSkip').textContent = t.foldSkip;
+    $('fE').textContent = t.foldErr;
+    $('fE').hidden = F.fails < 1;
+    $('fSkip').hidden = F.fails < 2;
+  };
+  const initStorage = async () => {
+    let mode = await dbGet('cfg', 'stmode');
+    if (!folderSupported()) {
+      if (mode === 'folder') { await dbPut('cfg', 'stmode', 'idb'); }
+      mode = 'idb';
+    }
+    if (mode !== 'idb') {
+      const h = await dbGet('handles', 'folder');
+      if (!h) return false;
+      ST.mode = 'folder'; ST.handle = h;
+      await fsPerm(false);
+    } else ST.mode = 'idb';
+    return true;
+  };
+  const afterStorage = async () => {
+    if (ST.mode === 'folder' && ST.perm === 'granted') {
+      enqueue(sweepTomb).catch(() => {});
+      restoreProg();
+    }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  };
+  $('fBtn').addEventListener('click', async () => {
+    let h;
+    try { h = await window.showDirectoryPicker({ id: 'hnotes', mode: 'readwrite' }); } catch (e) { return; }
+    try {
+      const f = await h.getFileHandle('hn-probe.tmp', { create: true });
+      const w = await f.createWritable();
+      await w.write('ok');
+      await w.close();
+      if ((await (await f.getFile()).text()) !== 'ok') throw new Error('probe');
+      try { await h.removeEntry('hn-probe.tmp'); } catch (e) {}
+    } catch (e) { F.fails++; paintFold(); return; }
+    ST.mode = 'folder'; ST.handle = h; ST.perm = 'granted';
+    await dbPut('handles', 'folder', h);
+    await dbPut('cfg', 'stmode', 'folder');
+    $('fold').hidden = true;
+    afterStorage();
+    start();
+  });
+  $('fSkip').addEventListener('click', async () => {
+    ST.mode = 'idb';
+    await dbPut('cfg', 'stmode', 'idb');
+    $('fold').hidden = true;
+    afterStorage();
+    start();
+  });
+  $('fLang').addEventListener('click', () => { setLang(LANG === 'ar' ? 'en' : 'ar'); paintFold(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { progFlush(); if (ST.mode === 'folder') enqueue(backupWrite).catch(() => {}); }
+    else if (ST.mode === 'folder') fsPerm(false);
+  });
+
+  const PR = { id: '', rec: null, dirty: false, t: 0 };
+  const REC_MAX = 500000;
+  const recSize = r => Object.keys(r).reduce((a, k) => a + k.length + String(r[k]).length, 0);
+  const progLoad = async id => {
+    let r = await dbGet('prog', id);
+    if (!r) {
+      await enqueue(backupLoad).catch(() => {});
+      const owner = await ownerId();
+      if (owner && BK && BK.owner === owner && BK.lecs && BK.lecs[id]) r = BK.lecs[id];
+    }
+    return r && typeof r === 'object' ? r : {};
+  };
+  const progFlush = async () => {
+    clearTimeout(PR.t);
+    if (!PR.dirty || !PR.rec || !PR.id) return;
+    PR.dirty = false;
+    await dbPut('prog', PR.id, PR.rec);
+    HNDash.track(PR.id, PR.rec);
+    scheduleBackup();
+  };
+  const progChange = (op, k, v) => {
+    if (!PR.rec || typeof k !== 'string' || k.length > 200) return;
+    if (op === 'set') {
+      if (typeof v !== 'string') return;
+      const prev = PR.rec[k];
+      PR.rec[k] = v;
+      if (recSize(PR.rec) > REC_MAX) { if (prev === undefined) delete PR.rec[k]; else PR.rec[k] = prev; return; }
+    } else if (op === 'del') delete PR.rec[k];
+    PR.dirty = true;
+    clearTimeout(PR.t);
+    PR.t = setTimeout(progFlush, 800);
+  };
+
+  const ENG = { text: '' };
+  const getEngine = async () => {
+    if (ENG.text) return ENG.text;
+    let r = await fetch('engine.html', { cache: 'force-cache' });
+    if (!r.ok) throw new Error('engine');
+    let text = await r.text();
+    const st = await dbGet('cfg', 'engine'), h = await sha256(text);
+    if (!st) await dbPut('cfg', 'engine', { hash: h, at: Date.now() });
+    else if (st.hash !== h) {
+      try {
+        r = await fetch('engine.html', { cache: 'reload' });
+        if (r.ok) text = await r.text();
+      } catch (e) {}
+    }
+    ENG.text = text;
+    return text;
+  };
+  const showUpd = () => {
+    const t = tr();
+    $('uT').textContent = t.updT; $('uB').textContent = t.updB;
+    $('upd').hidden = false;
+  };
+  async function checkEngine() {
+    if (PL.open || navigator.onLine === false) return;
+    if (Date.now() - (Number(get('hn_ec')) || 0) < 7 * 86400000) return;
+    let text;
+    try {
+      const r = await fetch('engine.html', { cache: 'no-cache' });
+      if (!r.ok) return;
+      text = await r.text();
+    } catch (e) { return; }
+    const h = await sha256(text), st = await dbGet('cfg', 'engine');
+    put('hn_ec', String(Date.now()));
+    if (st && st.hash === h) return;
+    if (!st) { ENG.text = text; await dbPut('cfg', 'engine', { hash: h, at: Date.now() }); return; }
+    showUpd();
+    const t0 = Date.now();
+    await dbPut('cfg', 'engine', { hash: h, at: Date.now() });
+    ENG.text = text;
+    await wait(Math.max(0, 1500 - (Date.now() - t0)));
+    $('upd').hidden = true;
+  }
+
+  const SHIM = "(function(){var seed=window.__HN_SEED__||{},m=Object.assign({},seed),pre='uee.v1.',post=function(t,k,v){try{parent.postMessage({hn:t,k:k,v:v},window.origin)}catch(e){}};var s={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){k=String(k);v=String(v);m[k]=v;if(k.indexOf(pre)===0)post('prog-set',k,v)},removeItem:function(k){k=String(k);delete m[k];if(k.indexOf(pre)===0)post('prog-del',k)},clear:function(){m={};post('prog-clear')},key:function(i){return Object.keys(m)[i]||null}};Object.defineProperty(s,'length',{get:function(){return Object.keys(m).length}});Object.defineProperty(window,'localStorage',{configurable:true,get:function(){return s}})})();";
+  const jsSafe = t => t.replace(/<\//g, '<\\/').replace(new RegExp('<' + '!--', 'g'), '<\\!--').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  const buildPlayer = (engine, data, rec) => {
+    const inj = '<' + 'script>window.__HN_SEED__=' + jsSafe(JSON.stringify(rec)) + ';' + SHIM + '<\/script>';
+    const withShim = /<head[^>]*>/i.test(engine) ? engine.replace(/<head[^>]*>/i, m => m + inj) : inj + engine;
+    return withShim.replace(new RegExp('(<' + 'script id="DATABASE_SECTION">)[\\s\\S]*?(<\\/script>)'), (m, a, b) => a + 'const DATABASE = ' + jsSafe(data) + ';' + b);
+  };
+  const esc = t => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const mountWm = (wm, lang) => {
+    const member = /\s-\s\S{4}$/.test(wm);
+    const text = member ? T[lang].wm(wm) : wm;
+    const tw = Math.ceil(text.length * 7), w = Math.ceil(tw * 0.91) + 90, h = Math.ceil(tw * 0.41) + 110;
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><text x="' + (w / 2) + '" y="' + (h / 2) + '" text-anchor="middle" direction="' + (lang === 'ar' ? 'rtl' : 'ltr') + '" font-family="system-ui,Tahoma,sans-serif" font-size="13" fill="#6f757a" fill-opacity=".22" transform="rotate(-24 ' + (w / 2) + ' ' + (h / 2) + ')">' + esc(text) + '</text></svg>';
+    const d = document.createElement('div');
+    d.id = 'wm';
+    d.style.backgroundImage = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
+    document.body.appendChild(d);
+    return d;
+  };
+  const setEngineLang = (f, lang) => {
+    try {
+      const t = f.contentDocument.getElementById('langToggle');
+      if (t && t.getAttribute('data-lang') !== lang) t.click();
+    } catch (e) {}
+  };
+
+  const PL = { open: false, id: '', frame: null, wm: null, back: null, ignoreN: 0, ignoreT: 0, ready: false, reload: false, t0: 0 };
+  // programmatic history.back() calls are counted (not timed) so each one's popstate is swallowed exactly once
+  const plIgnore = () => { PL.ignoreN++; clearTimeout(PL.ignoreT); PL.ignoreT = setTimeout(() => { PL.ignoreN = 0; }, 1500); };
+  const startSpec = s => {
+    if (!s || typeof s !== 'object' || (s.mode !== 'test' && s.mode !== 'exam' && s.mode !== 'recall')) return null;
+    const ids = Array.isArray(s.ids) ? s.ids.filter(x => typeof x === 'string' && x.length <= 80).slice(0, 50) : [];
+    return { mode: s.mode, ids, source: typeof s.source === 'string' ? s.source.slice(0, 20) : '' };
+  };
+  async function openLecture(d) {
+    if (PL.open || !okLid(d.id) || typeof d.data !== 'string' || d.data.charAt(0) !== '{' || d.data.length > 60000000) return;
+    const lang = d.lang === 'en' ? 'en' : 'ar', wm = typeof d.wm === 'string' ? d.wm.slice(0, 200) : 'HNotes';
+    let engine, rec;
+    try { engine = await getEngine(); rec = await progLoad(d.id); } catch (e) { return; }
+    if (PL.open) return;
+    try { await HNDash.saveMeta(d.id, JSON.parse(d.data)); } catch (e) {}
+    HNDash.before(d.id, rec);
+    PR.id = d.id; PR.rec = rec; PR.dirty = false;
+    const spec = startSpec(d.start);
+    const f = document.createElement('iframe');
+    f.id = 'player';
+    f.title = typeof d.name === 'string' ? d.name.slice(0, 120) : 'HNotes';
+    f.addEventListener('load', () => {
+      setEngineLang(f, lang);
+      if (spec) { try { f.contentWindow.postMessage(Object.assign({ hn: 'engine-start' }, spec), window.origin); } catch (e) {} }
+    }, { once: true });
+    f.srcdoc = buildPlayer(engine, d.data, rec);
+    document.body.appendChild(f);
+    PL.frame = f; PL.open = true; PL.id = d.id; PL.t0 = Date.now(); PL.ready = false; PL.back = null;
+    PL.wm = mountWm(wm, lang);
+    history.pushState({ hnPlayer: 1 }, '');
+  }
+  function closePlayer(pop) {
+    if (!PL.open) return;
+    PL.open = false;
+    const doneId = PL.id, doneRec = PR.rec, doneT0 = PL.t0;
+    // wait for our own history.back() to settle before the dash may open a sheet (which pushes a guard entry)
+    progFlush().then(() => {
+      const w0 = Date.now();
+      (function go() {
+        if (PL.ignoreN > 0 && Date.now() - w0 < 600) { setTimeout(go, 30); return; }
+        HNDash.after(doneId, doneRec || {}, doneT0);
+      })();
+    });
+    if (PL.frame) PL.frame.remove();
+    if (PL.wm) PL.wm.remove();
+    PL.frame = null; PL.wm = null; PL.back = null;
+    if (ST.mode === 'folder') enqueue(backupWrite).catch(() => {});
+    if (pop) { plIgnore(); history.back(); }
+    if (PL.reload) { PL.reload = false; start({ quiet: true }); }
+  }
+  function askBack() {
+    // Re-guard at once: every Back press pops the player's entry and this puts it back immediately,
+    // so a fast second press can never pop the entry below it (dash / Apps Script / app exit).
+    let pushed = false;
+    try { history.pushState({ hnPlayer: 1 }, ''); pushed = true; } catch (e) {}
+    if (PL.back) return;                                        // a question is already in flight
+    if (!PL.ready && Date.now() - PL.t0 < 8000) return;          // engine still loading: do not close the lecture
+    const w = PL.frame && PL.frame.contentWindow;
+    if (!w) { closePlayer(pushed); return; }
+    let done = false, tm = 0;
+    const fin = handled => {
+      if (done) return;
+      done = true; clearTimeout(tm);
+      if (PL.back === fin) PL.back = null;
+      if (!handled) closePlayer(pushed);                         // closePlayer(true) pops the re-pushed entry
+    };
+    tm = setTimeout(() => fin(false), 2500);
+    PL.back = fin;
+    try { w.postMessage({ hn: 'engine-back' }, window.origin); } catch (e) { fin(false); }
+  }
+  window.addEventListener('popstate', () => {
+    if (PL.ignoreN > 0) { PL.ignoreN--; return; }
+    if (PL.open) askBack(); else HNDash.onPop();
+  });
+
+  const BR = { frame: null, win: null, p: null, ok: null, pend: {} };
+  const bridgeReset = () => {
+    if (BR.frame) BR.frame.remove();
+    BR.frame = null; BR.win = null; BR.p = null; BR.ok = null;
+  };
+  const bridge = () => {
+    if (BR.win) return Promise.resolve(BR.win);
+    if (BR.p) return BR.p;
+    BR.p = new Promise((res, rej) => {
+      const f = document.createElement('iframe');
+      f.title = '';
+      f.tabIndex = -1;
+      f.setAttribute('aria-hidden', 'true');
+      f.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden;pointer-events:none';
+      f.src = APP_URL + (APP_URL.indexOf('?') >= 0 ? '&' : '?') + 'm=b';
+      const tm = setTimeout(() => { bridgeReset(); rej(new Error('bridge')); }, 25000);
+      BR.ok = w => { clearTimeout(tm); BR.win = w; res(w); };
+      BR.frame = f;
+      document.body.appendChild(f);
+    });
+    return BR.p;
+  };
+  const srvCall = async (fn, args) => {
+    const w = await bridge();
+    return new Promise((res, rej) => {
+      const k = 'b' + Date.now() + Math.random();
+      const tm = setTimeout(() => { delete BR.pend[k]; bridgeReset(); rej(new Error('timeout')); }, 45000);
+      BR.pend[k] = v => { clearTimeout(tm); delete BR.pend[k]; res(v); };
+      try { w.postMessage({ hn: 'srv', fn, args, k }, '*'); } catch (e) { clearTimeout(tm); delete BR.pend[k]; bridgeReset(); rej(e); }
+    });
+  };
+  const gunzip = async b64 => {
+    const bin = atob(b64), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  };
+  const fetchLecture = async (id, knownVer) => {
+    const canGz = typeof DecompressionStream === 'function';
+    let r;
+    try { r = await srvCall('openLecture', [get('hn_m_hn_t') || '', id, canGz, knownVer || '']); } catch (e) { throw Object.assign(new Error('net'), { code: 'net' }); }
+    const x = r && r.ok ? r.res : null;
+    if (!x) throw Object.assign(new Error('net'), { code: 'net' });
+    if (!x.ok) throw Object.assign(new Error('srv'), { code: x.relogin ? 'relogin' : 'srv' });
+    if (x.same) return { same: true, ver: x.ver };
+    return { data: x.gz ? await gunzip(x.data) : x.data, ver: x.ver };
+  };
+  const openById = async (id, spec, name) => {
+    if (PL.open) return true;
+    const c = await catLoad(), x = c.items[id];
+    let data = null;
+    if (x) { const r = await dlGet(id); if (r) data = r.data; }
+    if (data === null) {
+      if (navigator.onLine === false) return 'offline';
+      try {
+        const r = await fetchLecture(id, x ? x.ver : '');
+        if (r.same && x) { const q = await dlGet(id); if (q) data = q.data; }
+        else if (typeof r.data === 'string') {
+          data = r.data;
+          if (r.ver) dlPut({ id, ver: String(r.ver), data: r.data, name: name || '', pin: false }).catch(() => {});
+        }
+      } catch (e) { return e.code === 'relogin' ? 'relogin' : 'error'; }
+    }
+    if (data === null) return 'error';
+    const pack = await dbGet('kv', 'pack');
+    await openLecture({ id, name: name || (x && x.name) || '', data, wm: pack && typeof pack.wm === 'string' ? pack.wm : 'HNotes', lang: LANG, start: spec });
+    return PL.open ? 'ok' : 'error';
+  };
+  const downloadById = async (id, name) => {
+    if (navigator.onLine === false) return 'offline';
+    try {
+      const r = await fetchLecture(id, '');
+      if (typeof r.data !== 'string' || !r.ver) return 'error';
+      await dlPut({ id, ver: String(r.ver), data: r.data, name: name || '', pin: true });
+      return 'ok';
+    } catch (e) { return e.code === 'relogin' ? 'relogin' : 'error'; }
+  };
+  HNDash.init({
+    lang: () => LANG,
+    dbGet, dbPut, dbAll,
+    offline: () => navigator.onLine === false,
+    dlState: id => { const x = CAT && CAT.items[id]; return x ? (x.pin ? 'pinned' : 'temp') : 'none'; },
+    openLecture: openById,
+    download: downloadById,
+    pin: id => dlPin(id, true),
+    del: id => dlDel(id)
+  });
+  catLoad();
+
+  const MKEYS = ['hn_d', 'hn_t', 'hn_n', 'hn_x', 'hn_lang'];
+  const okKey = s => typeof s === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(s);
+  const fromOurFrame = src => {
+    try {
+      let w = src;
+      for (let i = 0; i < 6 && w; i++) {
+        if (w.parent === window) return true;
+        if (w.parent === w) return false;
+        w = w.parent;
+      }
+    } catch (x) {}
+    return false;
+  };
+  const reply = (e, m) => { try { e.source.postMessage(m, e.origin === 'null' ? '*' : e.origin); } catch (x) {} };
+  const mirrorState = () => {
+    const st = {};
+    MKEYS.forEach(k => { const v = get('hn_m_' + k); if (v) st[k] = v; });
+    return st;
+  };
+
+  window.addEventListener('message', e => {
+    const d = e.data;
+    if (!d || typeof d !== 'object' || typeof d.hn !== 'string') return;
+    if (d.hn === 'ready') {
+      if (ready || failed) return;
+      ready = true; clearTimeout(timer);
+      if (isStandalone()) setTimeout(checkEngine, 4000);
+      if (palOk(d.pal) && d.pal.id !== ID.pal.id) { ID = Object.assign({}, ID, { pal: d.pal }); dbPut('cfg', 'main', Object.assign({}, ID, { label: labelOf() })); applyIdentity(); }
+      onSiteReady();
+      return;
+    }
+    if (!fromOurFrame(e.source)) return;
+    if (PL.open && PL.frame && e.source === PL.frame.contentWindow) {
+      if (d.hn === 'engine-exit') closePlayer(true);
+      else if (d.hn === 'engine-back-result') { if (PL.back) PL.back(!!d.handled); }
+      else if (d.hn === 'engine-ready') PL.ready = true;
+      else if (d.hn === 'prog-set') progChange('set', d.k, d.v);
+      else if (d.hn === 'prog-del') progChange('del', d.k);
+      else if (d.hn === 'prog-clear') { if (PR.rec) { Object.keys(PR.rec).forEach(k => { delete PR.rec[k]; }); PR.dirty = true; clearTimeout(PR.t); PR.t = setTimeout(progFlush, 800); } }
+      return;
+    }
+    switch (d.hn) {
+      case 'targets': onTargets(d.rects); break;
+      case 'dash-vis': if (isStandalone()) HNDash.gate(d.on === true); break;
+      case 'ls-get': reply(e, { hn: 'ls-state', state: mirrorState(), caps: caps() }); break;
+      case 'ls':
+        if (MKEYS.indexOf(d.k) < 0) break;
+        if (d.op === 'set' && typeof d.v === 'string' && d.v.length <= 512) {
+          put('hn_m_' + d.k, d.v);
+          if (d.k === 'hn_lang' && (d.v === 'ar' || d.v === 'en')) LANG = d.v;
+        } else if (d.op === 'del') del('hn_m_' + d.k);
+        break;
+      case 'kv-get':
+        if (!caps().kv || !okKey(d.key)) { reply(e, { hn: 'kv-got', k: d.k, val: null }); break; }
+        dbGet('kv', d.key).then(v => reply(e, { hn: 'kv-got', k: d.k, val: v === undefined ? null : v }));
+        break;
+      case 'kv-put':
+        if (caps().kv && okKey(d.key)) {
+          let n = 0;
+          try { n = JSON.stringify(d.val).length; } catch (x) { n = Infinity; }
+          if (n <= 4000000) dbPut('kv', d.key, d.val);
+          if (d.key === 'vs') setTimeout(checkEngine, 1500);
+          if (d.key === 'pack') setTimeout(restoreProg, 1500);
+        }
+        break;
+      case 'snap-q':
+        dbGet('snap', 'main').then(s => reply(e, { hn: 'snap-st', k: d.k, key: s && typeof s.key === 'string' ? s.key : '' }));
+        break;
+      case 'snap-put':
+        if (caps().snap && typeof d.key === 'string' && d.key.length <= 200 && typeof d.html === 'string' && d.html.length <= 8000000) {
+          const changed = d.key !== curSnapKey;
+          curSnapKey = d.key;
+          dbPut('snap', 'main', { key: d.key, html: d.html });
+          if (changed) refreshCfg();
+        }
+        break;
+      case 'inst-q': reply(e, { hn: 'inst-st', standalone: isStandalone(), prompt: !!G.deferred }); break;
+      case 'inst-go':
+        if (G.deferred) { const q = G.deferred; G.deferred = null; q.prompt(); }
+        break;
+      case 'reload-app': start({ quiet: true }); break;
+      case 'bridge-ready': if (BR.frame && BR.ok) BR.ok(e.source); break;
+      case 'srv-r': if (typeof d.k === 'string' && BR.pend[d.k]) BR.pend[d.k](d); break;
+      case 'lec-open': if (!(PL.frame && e.source === PL.frame.contentWindow)) openLecture(d); break;
+      case 'dl-list': dlRun(dlList(), r => reply(e, { hn: 'dl-list-r', k: d.k, items: r.items, count: r.count, bytes: r.bytes }), { items: [], count: 0, bytes: 0 }); break;
+      case 'dl-ver': dlRun(dlVer(d.id), r => reply(e, { hn: 'dl-ver-r', k: d.k, ver: r }), ''); break;
+      case 'dl-get': dlRun(dlGet(d.id), r => reply(e, { hn: 'dl-got', k: d.k, data: r ? r.data : null, ver: r ? r.ver : '' }), null); break;
+      case 'dl-put': if (okLid(d.id) && typeof d.data === 'string' && d.data.length <= 60000000 && ('' + d.ver).length <= 100) dlPut(d).catch(() => {}); break;
+      case 'dl-pin': if (okLid(d.id)) dlPin(d.id, !!d.pin).catch(() => {}); break;
+      case 'dl-del': if (okLid(d.id)) dlDel(d.id).catch(() => {}); break;
+      case 'dl-clear': dlClear().catch(() => {}); break;
+      default: break;
+    }
+  });
+
+  window.addEventListener('offline', () => { if (mode === 'live' && !ready && attempt) fail('offline'); });
+  window.addEventListener('online', () => { if (!$('msg').hidden && msgKind === 'offline') start(); });
+  $('msgBtn').addEventListener('click', () => start());
+  $('msgOpen').addEventListener('click', () => {
+    if (!savedSnap) return;
+    hideMsg();
+    loadShow(false);
+    mountSnap(savedSnap);
+    armTimer(attempt, false);
+  });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+
+  if (isStandalone()) put('hn_inst', '1');
+
+  ready0.then(async () => {
+    const s = await dbGet('snap', 'main');
+    if (s && typeof s.key === 'string') curSnapKey = s.key;
+    if (MOBILE && !isStandalone()) { showGate(); return; }
+    if (FULL()) {
+      const ok = await initStorage();
+      if (!ok) { $('fold').hidden = false; paintFold(); return; }
+      await waitGranted();
+      afterStorage();
+    }
+    start();
+    if (!ID.nameEn) refreshCfg();
+  });
+})();
+</script>
+</body>
+</html>

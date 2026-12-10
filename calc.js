@@ -137,7 +137,7 @@
   function lectureSummary(meta, rec) {
     const p = parseRec(rec);
     const qa = p.qa && p.qa.q ? p.qa.q : {};
-    const out = { nq: meta ? meta.nq : 0, ns: meta ? meta.ns : 0, secsDone: 0, qs: [], lastTs: 0, firstAcc: { n: 0, ok: 0 }, hist: p.hist };
+    const out = { nq: meta ? meta.nq : 0, ns: meta ? meta.ns : 0, all: meta && meta.q ? Object.keys(meta.q) : [], secsDone: 0, qs: [], lastTs: 0, firstAcc: { n: 0, ok: 0 }, hist: p.hist };
     if (p.lec) {
       out.secsDone = Array.isArray(p.lec.done) ? p.lec.done.length : 0;
       out.lastTs = num(p.lec.ts);
@@ -196,6 +196,17 @@
     const sections = {};
     Object.keys(bySec).forEach(k => { sections[k] = aggregate(bySec[k], now, K.minSection); });
     const weak = sum.qs.filter(s => s.wrong2 || s.m < 0.5).sort((x, y) => (y.wrong2 - x.wrong2) || (x.m - y.m)).map(s => s.id);
+    // review list: weak first, then due-for-review, then never-seen questions, so it changes every time
+    const shuf = arr => { const x = arr.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = x[i]; x[i] = x[j]; x[j] = t; } return x; };
+    const seenIds = new Set(sum.qs.map(s => s.id)), weakSet = new Set(weak);
+    const due = sum.qs.filter(s => !weakSet.has(s.id))
+      .map(s => ({ id: s.id, r: s.m * Math.pow(2, -Math.max(0, now - s.tl) / 86400000 / s.h) }))
+      .filter(x => x.r < K.good + 0.1).sort((x, y) => x.r - y.r).map(x => x.id);
+    const unseen = shuf((sum.all || []).filter(id => !seenIds.has(id)));
+    const rest = sum.qs.slice().sort((x, y) => x.m - y.m).map(s => s.id);
+    const reviewIds = [], inRev = new Set(), CAP = 8;
+    const take = (list, max) => { for (let i = 0; i < list.length && reviewIds.length < max; i++) { if (!inRev.has(list[i])) { inRev.add(list[i]); reviewIds.push(list[i]); } } };
+    take(weak, 5); take(due, CAP); take(unseen, CAP); take(weak, CAP); take(rest, CAP);
     return {
       agg: a,
       level: levelOf(a),
@@ -203,6 +214,7 @@
       reasons,
       sections,
       weakIds: weak,
+      reviewIds,
       complete: sum.ns > 0 && sum.secsDone >= sum.ns && cov >= 0.8,
       firstAcc: sum.firstAcc
     };

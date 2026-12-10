@@ -600,7 +600,7 @@
     const sug = suggestions(D), rev = reviewList(D), res = resumeList(D);
     let cta = null;
     if (sug[0]) cta = { head: t.ctaStart, l: sug[0], label: t.begin, spec: null };
-    else if (rev[0]) cta = { head: t.ctaReview, l: rev[0].l, label: t.begin, spec: { mode: 'test', ids: rev[0].m.weakIds.slice(0, 8), source: 'review' } };
+    else if (rev[0]) cta = { head: t.ctaReview, l: rev[0].l, label: t.begin, spec: rev[0].m.weakIds.length ? { mode: 'test', ids: rev[0].m.weakIds.slice(0, 8), source: 'review' } : null };
     else if (res[0]) cta = { head: t.ctaResume, l: res[0], label: t.resume, spec: null };
     if (REM.card) {
       const b = h('button', { class: 'btn sm', type: 'button' }, ico('play'), h('span', { text: cta ? t.begin : t.nav.library }));
@@ -631,9 +631,9 @@
     if (rev.length) {
       const sc = h('div', { class: 'hscroll' });
       rev.slice(0, 6).forEach(r => {
-        const n = Math.min(8, Math.max(3, r.m.weakIds.length || 6)), needNet = offline() && dl(r.l.id) === 'none';
-        const b = h('button', { class: 'btn sm blue', type: 'button', disabled: needNet ? '' : null }, ico('play'), h('span', { text: t.reviewGo(n) }));
-        b.addEventListener('click', () => startLec(b, r.l, { mode: 'test', ids: r.m.weakIds.slice(0, 8), source: 'review' }));
+        const rids = r.m.weakIds.slice(0, 8), n = rids.length, needNet = offline() && dl(r.l.id) === 'none';
+        const b = h('button', { class: 'btn sm blue', type: 'button', disabled: needNet ? '' : null }, ico('play'), h('span', { text: n ? t.reviewGo(n) : t.begin }));
+        b.addEventListener('click', () => startLec(b, r.l, n ? { mode: 'test', ids: rids, source: 'review' } : null));
         sc.append(h('div', { class: 'rcard' }, h('div', { class: 'rname', text: r.l.name }), h('span', { class: 'chip warn', text: t.reasons[r.m.reasons[0]] }), b));
       });
       wrap.append(h('div', null, h('div', { class: 'sec', style: 'padding-inline:4px', text: t.reviewTitle }), sc));

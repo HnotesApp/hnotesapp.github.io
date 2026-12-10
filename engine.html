@@ -1432,6 +1432,8 @@ function buildOrder(ids, seed) {
       });
     } else shuffle(units, rngFor(seed, 'type:' + tp)).forEach(u => order.push(u.id));
   });
+  const have = new Set(order);
+  ids.forEach(id => { if (!have.has(id) && Registry.unit(id)) { have.add(id); order.push(id); } });
   return order;
 }
 const Scoring = {
@@ -5866,7 +5868,7 @@ const Host = (function () {
   function startReview(d) {
     if (App.dbStatus !== 'ok' || !Array.isArray(d.ids)) return;
     const seen = new Set(), ids = [];
-    d.ids.slice(0, 50).forEach(id => { if (isStr(id) && !seen.has(id) && App.registry.units.has(id)) { seen.add(id); ids.push(id); } });
+    d.ids.slice(0, 50).forEach(id => { if (isStr(id) && !seen.has(id) && Registry.unit(id)) { seen.add(id); ids.push(id); } });
     if (!ids.length) return;
     const cfg = newConfig();
     cfg.mode = ['test', 'exam', 'recall'].includes(d.mode) ? d.mode : 'test';

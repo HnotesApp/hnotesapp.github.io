@@ -1,4 +1,4 @@
-const CACHE = 'hn-shell-v2';
+const CACHE = 'hn-shell-v3';
 const SHELL = new URL('./', self.location.href).href;
 const readCfg = () => new Promise(res => {
   try {

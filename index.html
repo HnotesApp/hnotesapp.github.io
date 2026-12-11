@@ -783,15 +783,24 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     if (need) paintPermText();
   };
   const PROBE = 'hn-probe.tmp';
+  const PROBE_MS = 6000, WRITE_MS = 45000, READ_MS = 15000;
+  const LOST_ERRORS = ['NotFoundError', 'InvalidStateError', 'TypeMismatchError', 'UnknownError', 'TimeoutError'];
+  const folderLostBy = e => LOST_ERRORS.indexOf(e.name) >= 0;
+  const within = (p, ms) => new Promise((res, rej) => {
+    const t = setTimeout(() => rej(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), ms);
+    p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
+  });
   let folderSeen = 0;
   const folderGone = async () => {
     if (!ST.lost && Date.now() - folderSeen < 15000) return false;
     try {
-      await ST.handle.getFileHandle(PROBE, { create: true });
-      try { await ST.handle.removeEntry(PROBE); } catch (e) {}
+      await within((async () => {
+        await ST.handle.getFileHandle(PROBE, { create: true });
+        try { await ST.handle.removeEntry(PROBE); } catch (e) {}
+      })(), PROBE_MS);
       folderSeen = Date.now();
       return false;
-    } catch (e) { return e.name === 'NotFoundError'; }
+    } catch (e) { return folderLostBy(e); }
   };
   const folderError = () => Object.assign(new Error('folder'), { code: 'folder' });
   const paintLost = () => {
@@ -820,12 +829,14 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   const fileWrite = async (name, bytes) => {
     if (ST.mode !== 'folder') { await dbPut('files', name, bytes); return; }
     try {
-      const f = await ST.handle.getFileHandle(name, { create: true });
-      const w = await f.createWritable();
-      await w.write(bytes);
-      await w.close();
+      await within((async () => {
+        const f = await ST.handle.getFileHandle(name, { create: true });
+        const w = await f.createWritable();
+        await w.write(bytes);
+        await w.close();
+      })(), WRITE_MS);
     } catch (e) {
-      if (e.name !== 'NotFoundError') throw e;
+      if (!folderLostBy(e)) throw e;
       setLost(true);
       throw folderError();
     }
@@ -834,10 +845,12 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     if (ST.mode === 'folder') {
       for (let i = 0; i < 3; i++) {
         try {
-          const f = await ST.handle.getFileHandle(name);
-          return new Uint8Array(await (await f.getFile()).arrayBuffer());
+          return await within((async () => {
+            const f = await ST.handle.getFileHandle(name);
+            return new Uint8Array(await (await f.getFile()).arrayBuffer());
+          })(), READ_MS);
         } catch (e) {
-          if (e.name === 'NotFoundError' || i === 2) throw e;
+          if (e.name === 'NotFoundError' || e.name === 'TimeoutError' || i === 2) throw e;
           await wait(400 * (i + 1) * (i + 1));
         }
       }
@@ -971,7 +984,13 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     await fileWrite(BK_NAME, enc.encode(text));
   };
   let BKBAD = false, bkTold = false;
-  const say = key => { try { HNDash.say(key); } catch (e) {} };
+  const say = (key, extra) => { try { HNDash.say(key, extra); } catch (e) {} };
+  const BUILD = '20261211b';
+  const announceBuild = () => {
+    if (get('hn_build') === BUILD) return;
+    put('hn_build', BUILD);
+    say('toastBuild', ' ' + BUILD);
+  };
   const backupLoad = async () => {
     if (BK !== null || ST.mode !== 'folder' || !(await fsPerm(false))) return;
     try {
@@ -1062,14 +1081,14 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   };
-  const probeFolder = async h => {
+  const probeFolder = h => within((async () => {
     const f = await h.getFileHandle(PROBE, { create: true });
     const w = await f.createWritable();
     await w.write('ok');
     await w.close();
     if ((await (await f.getFile()).text()) !== 'ok') throw new Error('probe');
     try { await h.removeEntry(PROBE); } catch (e) {}
-  };
+  })(), PROBE_MS * 2);
   $('fBtn').addEventListener('click', async () => {
     let h;
     try { h = await window.showDirectoryPicker({ id: 'hnotes', mode: 'readwrite' }); } catch (e) { return; }
@@ -1363,6 +1382,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
       return 'ok';
     } catch (e) { return failCode(e); }
   };
+  setTimeout(announceBuild, 3500);
   HNDash.init({
     lang: () => LANG,
     dbGet, dbPut, dbAll,

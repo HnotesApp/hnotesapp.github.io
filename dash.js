@@ -54,6 +54,7 @@
       toastRelogin: 'انتهت جلستك. سجّل الدخول من جديد',
       toastDl: 'تعذّر التنزيل. حاول مرة أخرى',
       toastFolder: 'مجلد التخزين غير موجود. اختر مجلداً جديداً',
+      toastBuild: 'نسخة التطبيق',
       toastRestored: 'تمت استعادة تقدّمك من النسخة الاحتياطية',
       toastBackupOther: 'النسخة الاحتياطية في هذا المجلد تخص حساباً آخر',
       toastBackupBad: 'النسخة الاحتياطية في هذا المجلد تالفة ولا يمكن استعادتها',
@@ -113,6 +114,7 @@
       toastRelogin: 'Your session ended. Please sign in again',
       toastDl: 'Download failed. Try again',
       toastFolder: 'Storage folder not found. Choose a new folder',
+      toastBuild: 'App version',
       toastRestored: 'Your progress was restored from the backup',
       toastBackupOther: 'The backup in this folder belongs to another account',
       toastBackupBad: 'The backup in this folder is damaged and cannot be restored',
@@ -856,6 +858,6 @@
   window.HNDash = {
     init(api) { API = api; ensureDom(); },
     autoShow, gate, onPop, relabel, saveMeta, before, track, after,
-    say(key) { const msg = T()[key]; if (msg) toast(msg); }
+    say(key, extra) { const msg = T()[key]; if (msg) toast(msg + (extra || '')); }
   };
 })();

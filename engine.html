@@ -5887,9 +5887,15 @@ const Host = (function () {
   return { get embedded() { return embedded; }, send, setup };
 })();
 const Nav = (function () {
+  const GUARDS = 8;
   let lastPress = 0, ownExit = 0, lastEsc = 0, lastVis = 0, exiting = false;
   const inFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-  const guard = () => { try { history.pushState({ nav: 1 }, ''); } catch (e) {} };
+  const depth = () => { const st = history.state; return st && st.nav === 1 ? st.i || 1 : 0; };
+  const fill = to => {
+    try { for (let i = depth() + 1; i <= to; i++) history.pushState({ nav: 1, i }, ''); } catch (e) {}
+  };
+  const keep = () => { if (!depth()) fill(1); };
+  const toPreviousPage = () => { try { history.go(-(depth() + 1)); } catch (e) {} };
   function leaveFs() {
     ownExit = Date.now() + 800;
     try {
@@ -5938,16 +5944,16 @@ const Nav = (function () {
     }
   }
   function exitApp() {
-    history.back();
-    setTimeout(() => { if (history.state && history.state.nav === 0) guard(); }, 700);
+    toPreviousPage();
+    setTimeout(keep, 700);
   }
   function onPop() {
     if (exiting) return;
     const now = Date.now();
-    if (now - lastPress < 400) { guard(); return; }
+    if (now - lastPress < 400) { keep(); return; }
     lastPress = now;
-    if (back()) { guard(); return; }
-    if (inFs()) { leaveFs(); guard(); return; }
+    if (back()) { keep(); return; }
+    if (inFs()) { leaveFs(); keep(); return; }
     exitApp();
   }
   function leave(stuck) {
@@ -5955,7 +5961,7 @@ const Nav = (function () {
     let gone = false;
     window.addEventListener('pagehide', () => { gone = true; }, { once: true });
     try { window.close(); } catch (e) {}
-    try { history.go(history.state && history.state.nav === 1 ? -2 : -1); } catch (e) {}
+    toPreviousPage();
     setTimeout(() => {
       if (gone) return;
       try { window.close(); } catch (e) {}
@@ -5973,9 +5979,9 @@ const Nav = (function () {
   }
   function ensureGuard() {
     try {
-      if (history.state && history.state.nav === 1) return;
-      if (!history.state || history.state.nav !== 0) history.replaceState({ nav: 0 }, '');
-      guard();
+      const st = history.state;
+      if (!st || (st.nav !== 0 && st.nav !== 1)) history.replaceState({ nav: 0 }, '');
+      fill(GUARDS);
     } catch (e) {}
   }
   function setup() {
@@ -5986,11 +5992,7 @@ const Nav = (function () {
     document.addEventListener('visibilitychange', () => { lastVis = Date.now(); });
     const fsb = $('#btnFs');
     if (fsb) fsb.addEventListener('click', () => { ownExit = Date.now() + 800; }, true);
-    const first = () => {
-      ['pointerdown', 'keydown'].forEach(ev => document.removeEventListener(ev, first, true));
-      ensureGuard();
-    };
-    ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, first, true));
+    ['pointerup', 'click'].forEach(ev => document.addEventListener(ev, ensureGuard, true));
   }
   return { setup, back, canBack, leave };
 })();

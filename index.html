@@ -1133,8 +1133,19 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   };
 
   const PL = { open: false, id: '', frame: null, wm: null, back: null, ignoreN: 0, ignoreT: 0, ready: false, reload: false, t0: 0 };
-  // programmatic history.back() calls are counted (not timed) so each one's popstate is swallowed exactly once
+  // programmatic history traversals are counted (not timed) so each one's popstate is swallowed exactly once
   const plIgnore = () => { PL.ignoreN++; clearTimeout(PL.ignoreT); PL.ignoreT = setTimeout(() => { PL.ignoreN = 0; }, 1500); };
+  const GUARD_MAX = 8;
+  const guardIndex = () => { const st = history.state; return st && st.hnPlayer ? st.i || 1 : 0; };
+  const guardFill = to => {
+    try { for (let i = guardIndex() + 1; i <= to; i++) history.pushState({ hnPlayer: 1, i }, ''); } catch (e) {}
+  };
+  const guardUnwind = () => { const n = guardIndex(); if (n) { plIgnore(); history.go(-n); } };
+  const guardRefill = () => { if (PL.open) guardFill(GUARD_MAX); };
+  const watchTouch = f => {
+    try { ['pointerup', 'click'].forEach(ev => f.contentDocument.addEventListener(ev, guardRefill, true)); } catch (e) {}
+  };
+  guardUnwind();
   const startSpec = s => {
     if (!s || typeof s !== 'object' || (s.mode !== 'test' && s.mode !== 'exam' && s.mode !== 'recall')) return null;
     const ids = Array.isArray(s.ids) ? s.ids.filter(x => typeof x === 'string' && x.length <= 80).slice(0, 50) : [];
@@ -1154,6 +1165,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     f.id = 'player';
     f.title = typeof d.name === 'string' ? d.name.slice(0, 120) : 'HNotes';
     f.addEventListener('load', () => {
+      watchTouch(f);
       setEngineLang(f, lang);
       if (spec) { try { f.contentWindow.postMessage(Object.assign({ hn: 'engine-start' }, spec), window.origin); } catch (e) {} }
     }, { once: true });
@@ -1161,13 +1173,13 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     document.body.appendChild(f);
     PL.frame = f; PL.open = true; PL.id = d.id; PL.t0 = Date.now(); PL.ready = false; PL.back = null;
     PL.wm = mountWm(wm, lang);
-    history.pushState({ hnPlayer: 1 }, '');
+    guardFill(GUARD_MAX);
   }
-  function closePlayer(pop) {
+  function closePlayer() {
     if (!PL.open) return;
     PL.open = false;
     const doneId = PL.id, doneRec = PR.rec, doneT0 = PL.t0;
-    // wait for our own history.back() to settle before the dash may open a sheet (which pushes a guard entry)
+    // wait for our own history traversal to settle before the dash may open a sheet (which pushes a guard entry)
     progFlush().then(() => {
       const w0 = Date.now();
       (function go() {
@@ -1179,24 +1191,21 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     if (PL.wm) PL.wm.remove();
     PL.frame = null; PL.wm = null; PL.back = null;
     if (ST.mode === 'folder') enqueue(backupWrite).catch(() => {});
-    if (pop) { plIgnore(); history.back(); }
+    guardUnwind();
     if (PL.reload) { PL.reload = false; start({ quiet: true }); }
   }
   function askBack() {
-    // Re-guard at once: every Back press pops the player's entry and this puts it back immediately,
-    // so a fast second press can never pop the entry below it (dash / Apps Script / app exit).
-    let pushed = false;
-    try { history.pushState({ hnPlayer: 1 }, ''); pushed = true; } catch (e) {}
-    if (PL.back) return;                                        // a question is already in flight
-    if (!PL.ready && Date.now() - PL.t0 < 8000) return;          // engine still loading: do not close the lecture
+    if (PL.back) return;
+    if (!PL.ready && Date.now() - PL.t0 < 8000) return;
     const w = PL.frame && PL.frame.contentWindow;
-    if (!w) { closePlayer(pushed); return; }
+    if (!w) { closePlayer(); return; }
     let done = false, tm = 0;
     const fin = handled => {
       if (done) return;
       done = true; clearTimeout(tm);
       if (PL.back === fin) PL.back = null;
-      if (!handled) closePlayer(pushed);                         // closePlayer(true) pops the re-pushed entry
+      if (!handled) closePlayer();
+      else if (!guardIndex()) guardFill(1);
     };
     tm = setTimeout(() => fin(false), 2500);
     PL.back = fin;
@@ -1328,7 +1337,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     }
     if (!fromOurFrame(e.source)) return;
     if (PL.open && PL.frame && e.source === PL.frame.contentWindow) {
-      if (d.hn === 'engine-exit') closePlayer(true);
+      if (d.hn === 'engine-exit') closePlayer();
       else if (d.hn === 'engine-back-result') { if (PL.back) PL.back(!!d.handled); }
       else if (d.hn === 'engine-ready') PL.ready = true;
       else if (d.hn === 'prog-set') progChange('set', d.k, d.v);

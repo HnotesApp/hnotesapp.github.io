@@ -616,6 +616,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     });
     armTimer(my, true);
   };
+  const resumeApp = () => { if (!ready) start({ quiet: true }); };
 
   const L = { on: false, full: false, go: false, readyAt: 0, rects: null, rectsAt: 0, orbs: [], gen: 0, timer: 0 };
   const DEFAULT_ORBS = () => [ '#065A7E', '#297EBB', ID.pal.main, ID.pal.lo, ID.pal.hi, ID.pal.a, ID.pal.b, '#C9A24B', '#a8362f', '#3FA56A' ];
@@ -985,7 +986,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   };
   let BKBAD = false, bkTold = false;
   const say = (key, extra) => { try { HNDash.say(key, extra); } catch (e) {} };
-  const BUILD = '20261211b';
+  const BUILD = '20261211c';
   const announceBuild = () => {
     if (get('hn_build') === BUILD) return;
     put('hn_build', BUILD);
@@ -1099,18 +1100,20 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     await dbPut('handles', 'folder', h);
     await dbPut('cfg', 'stmode', 'folder');
     $('fold').hidden = true;
+    if (replacing) resumeApp();
+    else start();
     if (replacing) { await reconcileCatalog(); scheduleBackup(); }
     afterStorage();
-    if (!replacing) start();
   });
   $('fSkip').addEventListener('click', async () => {
     const replacing = ST.lost;
     ST.mode = 'idb'; ST.handle = null; ST.lost = false;
     await dbPut('cfg', 'stmode', 'idb');
     $('fold').hidden = true;
+    if (replacing) resumeApp();
+    else start();
     if (replacing) await reconcileCatalog();
     afterStorage();
-    if (!replacing) start();
   });
   $('fLang').addEventListener('click', () => { setLang(LANG === 'ar' ? 'en' : 'ar'); paintFold(); });
   document.addEventListener('visibilitychange', () => {

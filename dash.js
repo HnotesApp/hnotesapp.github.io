@@ -55,6 +55,9 @@
       toastDl: 'تعذّر التنزيل. حاول مرة أخرى',
       toastFolder: 'مجلد التخزين غير موجود. اختر مجلداً جديداً',
       toastBuild: 'نسخة التطبيق',
+      toastStorage: 'تعذّر الوصول إلى تخزين الهاتف. قد تكون المساحة ممتلئة',
+      toastRedl: 'جاري إعادة تحميل محاضراتك المحمّلة',
+      toastRedlDone: 'اكتملت إعادة تحميل محاضراتك',
       toastRestored: 'تمت استعادة تقدّمك من النسخة الاحتياطية',
       toastBackupOther: 'النسخة الاحتياطية في هذا المجلد تخص حساباً آخر',
       toastBackupBad: 'النسخة الاحتياطية في هذا المجلد تالفة ولا يمكن استعادتها',
@@ -115,6 +118,9 @@
       toastDl: 'Download failed. Try again',
       toastFolder: 'Storage folder not found. Choose a new folder',
       toastBuild: 'App version',
+      toastStorage: 'Could not use this device storage. It may be full',
+      toastRedl: 'Re-downloading your downloaded lectures',
+      toastRedlDone: 'Your lectures were downloaded again',
       toastRestored: 'Your progress was restored from the backup',
       toastBackupOther: 'The backup in this folder belongs to another account',
       toastBackupBad: 'The backup in this folder is damaged and cannot be restored',
@@ -577,6 +583,7 @@
     const t = T();
     if (r === 'offline') toast(t.toastOffline);
     else if (r === 'folder') toast(t.toastFolder);
+    else if (r === 'storage') toast(t.toastStorage);
     else if (r === 'relogin') { hide(); toast(t.toastRelogin); } else toast(t.toastError);
   };
   const startLec = (btn, l, spec) => busy(btn, T().opening, async () => {

@@ -38,6 +38,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .steps ol{margin:0;padding-inline-start:1.4em}
 .steps li{margin:.3em 0}
 .steps .warn{margin:.6em 0 0;color:var(--ph);font-weight:700}
+.steps .lead{margin:0 0 .3em;font-weight:700}
+.steps .tip{margin:.6em 0 0;font-size:.92em}
+.ask{display:flex;flex-direction:column;align-items:center;gap:8px}
+.ask .row{display:flex;gap:10px;justify-content:center}
+.ask .btn{min-width:6em;padding:.4em 1.4em}
 .steps svg{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hint{max-width:28em;font-size:.98rem!important;background:rgba(255,255,255,.12);border-radius:14px;padding:10px 16px}
 #permgate{z-index:34}
@@ -88,6 +93,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   <button id="gBtn" class="btn gold" type="button"></button>
   <div id="gSteps" class="steps" hidden></div>
   <p id="gHint" class="hint" hidden></p>
+  <div id="gAsk" class="ask" hidden><p id="gAskQ"></p><div class="row"><button id="gYes" class="btn plain" type="button"></button><button id="gNo" class="btn plain" type="button"></button></div></div>
   <button id="gCopy" class="btn plain" type="button" hidden></button>
 </section>
 
@@ -186,10 +192,17 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
       gateT: 'ثبّت التطبيق للمتابعة',
       gateB: 'يعمل الموقع من التطبيق المثبّت فقط.',
       install: 'ثبّت التطبيق',
-      open: 'افتح التطبيق',
       prep: 'جارٍ التجهيز…',
-      openHint: 'التطبيق مثبّت على هاتفك. افتحه من أيقونته على الشاشة الرئيسية أو من قائمة التطبيقات. وإن كنت داخل Chrome فاضغط ⋮ ثم «فتح في التطبيق».',
-      manualHint: 'إن لم يظهر مربع التثبيت فافتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق». وإن كان التطبيق مثبّتاً فافتحه من أيقونته.',
+      maybeB: 'ربما ثبّتَّ التطبيق من قبل. إن وجدت أيقونته في الشاشة الرئيسية أو قائمة التطبيقات فافتحه منها.',
+      justB: 'اكتمل التثبيت. افتح التطبيق من أيقونته في الشاشة الرئيسية أو قائمة التطبيقات.',
+      stepsLead: 'إن لم تظهر نافذة التثبيت:',
+      stepsLeadMaybe: 'وإن لم تجد الأيقونة فثبّته هكذا:',
+      manualSteps: ['اضغط ⋮ في أعلى Chrome.', 'اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».', 'إن ظهر لك خياران فاختر «تثبيت».', 'افتح التطبيق من أيقونته الجديدة.'],
+      shortWarn: 'اختر «تثبيت» وليس «إنشاء اختصار»؛ الاختصار يفتح داخل Chrome ولن يعمل الموقع.',
+      menuTip: 'وإن وجدت «فتح في التطبيق» في القائمة فالتطبيق مثبّت فعلاً، فافتحه من أيقونته.',
+      askQ: 'هل ثبّتَّ التطبيق من قبل؟',
+      askYes: 'نعم',
+      askNo: 'لا',
       iosT: 'تثبيت التطبيق على آيفون',
       iosSteps: ['اضغط زر المشاركة <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> في أسفل Safari.', 'اختر «إضافة إلى الشاشة الرئيسية».', 'اضغط «إضافة».', 'أغلق Safari وافتح التطبيق من الأيقونة الجديدة.'],
       iosWarn: 'إن كانت عندك أيقونة قديمة للتطبيق فاحذفها أولاً قبل التثبيت.',
@@ -230,10 +243,17 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
       gateT: 'Install the app to continue',
       gateB: 'The site runs only from the installed app.',
       install: 'Install the app',
-      open: 'Open the app',
       prep: 'Preparing…',
-      openHint: 'The app is installed on your phone. Open it from its icon on the home screen or from the app list. In Chrome you can also tap ⋮ then “Open in app”.',
-      manualHint: 'If the install box does not appear, open the Chrome menu ⋮ and choose “Install app”. If it is already installed, open it from its icon.',
+      maybeB: 'You may have installed the app before. If you find its icon on the home screen or in the app list, open it from there.',
+      justB: 'Installation finished. Open the app from its icon on the home screen or in the app list.',
+      stepsLead: 'If the install box does not appear:',
+      stepsLeadMaybe: 'If you cannot find the icon, install it like this:',
+      manualSteps: ['Tap ⋮ at the top of Chrome.', 'Choose “Install app” or “Add to Home screen”.', 'If you see two options, choose “Install”.', 'Open the app from its new icon.'],
+      shortWarn: 'Choose “Install”, not “Create shortcut”. A shortcut opens inside Chrome and the site will not work.',
+      menuTip: 'If you see “Open in app” in the menu, the app is already installed. Open it from its icon.',
+      askQ: 'Have you installed the app before?',
+      askYes: 'Yes',
+      askNo: 'No',
       iosT: 'Install the app on iPhone',
       iosSteps: ['Tap the Share button <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> at the bottom of Safari.', 'Choose “Add to Home Screen”.', 'Tap “Add”.', 'Close Safari and open the app from the new icon.'],
       iosWarn: 'If you already have an old icon of this app, delete it first before installing.',
@@ -324,6 +344,12 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     memStore[s + ':' + k] = v;
     await idb(s, 'readwrite', o => o.put(v, k));
   };
+  const storageError = () => Object.assign(new Error('storage'), { code: 'storage' });
+  const dbPutStrict = async (s, k, v) => {
+    const r = await idbRaw(s, 'readwrite', o => o.put(v, k));
+    if (r === IDB_FAIL && await dbAlive()) throw storageError();
+    memStore[s + ':' + k] = v;
+  };
 
   const dbDel = async (s, k) => {
     delete memStore[s + ':' + k];
@@ -406,7 +432,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     applyIdentity();
   })();
 
-  const G = { deferred: null, installed: false, installing: false, idReady: false, waited: false, open: false, mfTag: '', waitT: 0, instT: 0 };
+  const G = { deferred: null, installed: false, installing: false, idReady: false, waited: false, open: false, mfTag: '', waitT: 0, instT: 0, deny: false, ans: '', just: false };
 
   const gateManifest = () => {
     if (!ANDROID_OK || isStandalone()) return;
@@ -430,12 +456,13 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     paintGate();
     ready0.then(() => { gateManifest(); paintGate(); });
     if (ANDROID_OK) {
+      setTimeout(() => { G.waited = true; paintGate(); }, 4000);
       const done = () => { G.idReady = true; paintGate(); };
       Promise.race([refreshCfg(), new Promise(r => setTimeout(r, 3500))]).then(done, done);
       if (typeof navigator.getInstalledRelatedApps === 'function') {
-        navigator.getInstalledRelatedApps().then(r => { if (r && r.length) { G.installed = true; paintGate(); } }, () => {});
+        navigator.getInstalledRelatedApps().then(r => { if (r && r.length && !G.deferred && !G.deny) { G.installed = true; paintGate(); } }, () => {});
       }
-      setTimeout(() => { if (!G.deferred && get('hn_inst') === '1') { G.installed = true; paintGate(); } }, 2500);
+      setTimeout(() => { if (!G.deferred && !G.deny && get('hn_inst') === '1') { G.installed = true; paintGate(); } }, 2500);
     } else {
       refreshCfg();
     }
@@ -455,11 +482,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 
   const paintGate = () => {
     if ($('gate').hidden) return;
-    const t = tr(), btn = $('gBtn'), steps = $('gSteps'), hint = $('gHint'), copy = $('gCopy');
+    const t = tr(), btn = $('gBtn'), steps = $('gSteps'), hint = $('gHint'), copy = $('gCopy'), ask = $('gAsk');
     $('gLang').textContent = t.other;
     $('gT').textContent = t.gateT;
     $('gB').textContent = t.gateB;
-    copy.hidden = true; steps.hidden = true; hint.hidden = true; btn.hidden = false; btn.disabled = false;
+    copy.hidden = true; steps.hidden = true; hint.hidden = true; ask.hidden = true; btn.hidden = false; btn.disabled = false;
     if (!(IOS ? IOS_OK : ANDROID_OK)) {
       $('gT').textContent = t.extT;
       $('gB').textContent = IOS ? t.extIos : t.extAndroid;
@@ -480,14 +507,21 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
       btn.textContent = t.installing;
       btn.disabled = true;
       hint.textContent = t.instHint; hint.hidden = false;
-    } else if (G.installed) {
-      btn.textContent = t.open;
-      if (G.open) { hint.textContent = t.openHint; hint.hidden = false; }
     } else if (G.deferred) {
       btn.textContent = t.install;
     } else if (G.idReady && G.waited) {
-      btn.textContent = t.install;
-      if (G.open) { hint.textContent = t.manualHint; hint.hidden = false; }
+      const maybe = G.installed && !G.deny;
+      btn.hidden = true;
+      if (G.just) $('gB').textContent = t.justB;
+      else if (maybe) $('gB').textContent = t.maybeB;
+      steps.innerHTML = '<p class="lead">' + (maybe ? t.stepsLeadMaybe : t.stepsLead) + '</p><ol>' + t.manualSteps.map(x => '<li>' + x + '</li>').join('') + '</ol><p class="warn">' + t.shortWarn + '</p><p class="tip">' + t.menuTip + '</p>';
+      steps.hidden = false;
+      if (maybe && !G.just && !G.ans) {
+        $('gAskQ').textContent = t.askQ;
+        $('gYes').textContent = t.askYes;
+        $('gNo').textContent = t.askNo;
+        ask.hidden = false;
+      }
     } else {
       btn.textContent = t.prep;
       btn.disabled = true;
@@ -496,7 +530,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 
   $('gBtn').addEventListener('click', () => {
     if (IOS) { G.open = !G.open; paintGate(); return; }
-    if (!G.installed && G.deferred) {
+    if (G.deferred) {
       const d = G.deferred;
       G.deferred = null;
       d.prompt();
@@ -515,6 +549,12 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     G.open = !G.open;
     paintGate();
   });
+  $('gYes').addEventListener('click', () => { G.ans = 'yes'; paintGate(); });
+  $('gNo').addEventListener('click', () => {
+    G.ans = 'no'; G.deny = true; G.installed = false;
+    del('hn_inst');
+    paintGate();
+  });
   $('gCopy').addEventListener('click', copyLink);
   $('gLang').addEventListener('click', () => setLang(LANG === 'ar' ? 'en' : 'ar'));
   $('mLang').addEventListener('click', () => setLang(LANG === 'ar' ? 'en' : 'ar'));
@@ -529,7 +569,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   window.addEventListener('appinstalled', () => {
     put('hn_inst', '1');
     clearTimeout(G.instT);
-    G.installing = false; G.installed = true; G.deferred = null;
+    G.installing = false; G.installed = true; G.just = true; G.deny = false; G.deferred = null;
     paintGate();
   });
 
@@ -759,9 +799,9 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   const getKey = () => keyP || (keyP = (async () => {
     const r = await dbRead('keys', 'main');
     if (r.value) return r.value;
-    if (!r.ok && await dbAlive()) throw new Error('storage');
+    if (!r.ok && await dbAlive()) throw storageError();
     const k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-    await dbPut('keys', 'main', k);
+    await dbPutStrict('keys', 'main', k);
     return k;
   })().catch(e => { keyP = null; throw e; }));
   const encryptBytes = async bytes => {
@@ -840,7 +880,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   };
 
   const fileWrite = async (name, bytes) => {
-    if (ST.mode !== 'folder') { await dbPut('files', name, bytes); return; }
+    if (ST.mode !== 'folder') { await dbPutStrict('files', name, bytes); return; }
     try {
       await within((async () => {
         const f = await ST.handle.getFileHandle(name, { create: true });
@@ -902,11 +942,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   const catLoad = async () => {
     if (CAT) return CAT;
     const r = await dbRead('cfg', 'cat');
-    if (!r.ok && await dbAlive()) throw new Error('storage');
+    if (!r.ok && await dbAlive()) throw storageError();
     CAT = r.value || { items: {} };
     return CAT;
   };
-  const catSave = () => dbPut('cfg', 'cat', CAT);
+  const catSave = () => dbPutStrict('cfg', 'cat', CAT);
   const fileExists = async name => {
     if (ST.mode !== 'folder') return (await dbGet('files', name)) !== undefined;
     try { await within(ST.handle.getFileHandle(name), READ_MS); return true; } catch (e) { return e.name !== 'NotFoundError'; }
@@ -967,7 +1007,14 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     const file = old ? old.file : 'l' + rid() + '.hn';
     await fileWrite(file, ct);
     c.items[d.id] = { id: d.id, name: typeof d.name === 'string' ? d.name.slice(0, 200) : '', ver: String(d.ver), bytes: plain.length, pin: !!(d.pin || (old && old.pin)), at: Date.now(), file };
-    await catSave();
+    try { await catSave(); } catch (e) {
+      if (old) c.items[d.id] = old;
+      else {
+        delete c.items[d.id];
+        await fileRemove(file).catch(() => {});
+      }
+      throw e;
+    }
     if (c.items[d.id].pin) scheduleBackup(1500);
     await evictTemp();
   };
@@ -1001,7 +1048,13 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     return p && typeof p.wm === 'string' ? p.wm : '';
   };
   const say = (key, extra) => { try { HNDash.say(key, extra); } catch (e) {} };
-  const BUILD = '20261211d';
+  let storageToldAt = 0;
+  const reportStorage = e => {
+    if (!e || e.code !== 'storage' || Date.now() - storageToldAt < 60000) return;
+    storageToldAt = Date.now();
+    say('toastStorage');
+  };
+  const BUILD = '20261212a';
   const announceBuild = () => {
     if (get('hn_build') === BUILD) return;
     put('hn_build', BUILD);
@@ -1017,7 +1070,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   };
   const redlList = async () => {
     const r = await dbRead('cfg', 'redl');
-    if (!r.ok && await dbAlive()) throw new Error('storage');
+    if (!r.ok && await dbAlive()) throw storageError();
     return r.value || [];
   };
   const queueRedownloads = async items => {
@@ -1062,7 +1115,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     if (!have) return;
     let restored = 0;
     for (const id of Object.keys(BK.lecs)) {
-      if (!have[id] && okLid(id) && BK.lecs[id] && typeof BK.lecs[id] === 'object') { await dbPut('prog', id, BK.lecs[id]); restored++; }
+      if (!have[id] && okLid(id) && BK.lecs[id] && typeof BK.lecs[id] === 'object') { await dbPutStrict('prog', id, BK.lecs[id]); restored++; }
     }
     if (restored) say('toastRestored');
   };
@@ -1109,7 +1162,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
         const next = queue[0];
         const c = await catLoad();
         const r = c.items[next.id] ? 'ok' : await downloadById(next.id, next.name);
-        if (r === 'offline' || r === 'relogin' || r === 'folder') return;
+        if (['offline', 'relogin', 'folder', 'storage'].indexOf(r) >= 0) return;
         if (r !== 'ok' && ++tries < REDL_TRIES) continue;
         tries = 0;
         queue = queue.slice(1);
@@ -1156,6 +1209,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     await dbPut('cfg', 'stmode', 'idb');
     paintPerm();
     resolveWaiters();
+    await flushGrant();
   });
   $('pLang').addEventListener('click', () => setLang(LANG === 'ar' ? 'en' : 'ar'));
 
@@ -1246,7 +1300,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     clearTimeout(PR.t);
     if (!PR.dirty || !PR.rec || !PR.id) return;
     PR.dirty = false;
-    await dbPut('prog', PR.id, PR.rec);
+    try { await dbPutStrict('prog', PR.id, PR.rec); } catch (e) {
+      PR.dirty = true;
+      reportStorage(e);
+      return;
+    }
     HNDash.track(PR.id, PR.rec);
     scheduleBackup();
   };
@@ -1453,7 +1511,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
   };
-  const failCode = e => (e.code === 'relogin' || e.code === 'folder' ? e.code : 'error');
+  const failCode = e => (['relogin', 'folder', 'storage'].indexOf(e.code) >= 0 ? e.code : 'error');
   const fetchLecture = async (id, knownVer) => {
     const canGz = typeof DecompressionStream === 'function';
     let r;
@@ -1611,7 +1669,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
       case 'dl-list': dlRun(dlList(), r => reply(e, { hn: 'dl-list-r', k: d.k, items: r.items, count: r.count, bytes: r.bytes }), { items: [], count: 0, bytes: 0 }); break;
       case 'dl-ver': dlRun(dlVer(d.id), r => reply(e, { hn: 'dl-ver-r', k: d.k, ver: r }), ''); break;
       case 'dl-get': dlRun(dlGet(d.id), r => reply(e, { hn: 'dl-got', k: d.k, data: r ? r.data : null, ver: r ? r.ver : '' }), null); break;
-      case 'dl-put': if (okLid(d.id) && typeof d.data === 'string' && d.data.length <= 60000000 && ('' + d.ver).length <= 100) dlPut(d).catch(() => {}); break;
+      case 'dl-put': if (okLid(d.id) && typeof d.data === 'string' && d.data.length <= 60000000 && ('' + d.ver).length <= 100) dlPut(d).catch(reportStorage); break;
       case 'dl-pin': if (okLid(d.id)) dlPin(d.id, !!d.pin).catch(() => {}); break;
       case 'dl-del': if (okLid(d.id)) dlDel(d.id).catch(() => {}); break;
       case 'dl-clear': dlClear().catch(() => {}); break;

@@ -295,21 +295,30 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
       r.onblocked = () => res(null);
     } catch (e) { res(null); }
   });
-  const idb = (store, mode, fn) => dbp.then(d => {
-    if (!d) return undefined;
+  const IDB_FAIL = {};
+  const idbRaw = (store, mode, fn) => dbp.then(d => {
+    if (!d) return IDB_FAIL;
     return new Promise(res => {
       try {
         const t = d.transaction(store, mode);
         const q = fn(t.objectStore(store));
         t.oncomplete = () => res(q ? q.result : undefined);
-        t.onerror = () => res(undefined);
-        t.onabort = () => res(undefined);
-      } catch (e) { res(undefined); }
+        t.onerror = () => res(IDB_FAIL);
+        t.onabort = () => res(IDB_FAIL);
+      } catch (e) { res(IDB_FAIL); }
     });
   });
+  const idb = (store, mode, fn) => idbRaw(store, mode, fn).then(v => (v === IDB_FAIL ? undefined : v));
+  const dbAlive = async () => (await dbp) !== null;
   const dbGet = async (s, k) => {
     const v = await idb(s, 'readonly', o => o.get(k));
     return v === undefined ? memStore[s + ':' + k] : v;
+  };
+  const dbRead = async (s, k) => {
+    const v = await idbRaw(s, 'readonly', o => o.get(k));
+    const mem = memStore[s + ':' + k];
+    if (v === IDB_FAIL) return { ok: false, value: mem };
+    return { ok: true, value: v === undefined ? mem : v };
   };
   const dbPut = async (s, k, v) => {
     memStore[s + ':' + k] = v;
@@ -320,13 +329,15 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     delete memStore[s + ':' + k];
     await idb(s, 'readwrite', o => o.delete(k));
   };
-  const dbAll = async s => {
-    const keys = await idb(s, 'readonly', o => o.getAllKeys());
-    const vals = await idb(s, 'readonly', o => o.getAll());
+  const dbAllStrict = async s => {
+    const keys = await idbRaw(s, 'readonly', o => o.getAllKeys());
+    const vals = await idbRaw(s, 'readonly', o => o.getAll());
+    if (keys === IDB_FAIL || vals === IDB_FAIL) return null;
     const out = {};
     (keys || []).forEach((k, i) => { out[k] = vals[i]; });
     return out;
   };
+  const dbAll = async s => (await dbAllStrict(s)) || {};
 
   let ID = { pal: GOLD, nameEn: '', short: '', contact: '' };
   let SNAP_CT = '';
@@ -526,7 +537,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   let curSnapKey = '';
 
   const frameHost = $('frameHost');
-  const unmountFrame = () => { frameHost.textContent = ''; };
+  const PAGE = { win: null, origin: '' };
+  const unmountFrame = () => { frameHost.textContent = ''; PAGE.win = null; };
   const newFrame = () => {
     unmountFrame();
     const f = document.createElement('iframe');
@@ -745,13 +757,13 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 
   let keyP = null;
   const getKey = () => keyP || (keyP = (async () => {
-    let k = await dbGet('keys', 'main');
-    if (!k) {
-      k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-      await dbPut('keys', 'main', k);
-    }
+    const r = await dbRead('keys', 'main');
+    if (r.value) return r.value;
+    if (!r.ok && await dbAlive()) throw new Error('storage');
+    const k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await dbPut('keys', 'main', k);
     return k;
-  })());
+  })().catch(e => { keyP = null; throw e; }));
   const encryptBytes = async bytes => {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await getKey(), bytes));
@@ -887,18 +899,29 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   };
 
   let CAT = null;
-  const catLoad = async () => CAT || (CAT = (await dbGet('cfg', 'cat')) || { items: {} });
+  const catLoad = async () => {
+    if (CAT) return CAT;
+    const r = await dbRead('cfg', 'cat');
+    if (!r.ok && await dbAlive()) throw new Error('storage');
+    CAT = r.value || { items: {} };
+    return CAT;
+  };
   const catSave = () => dbPut('cfg', 'cat', CAT);
   const fileExists = async name => {
     if (ST.mode !== 'folder') return (await dbGet('files', name)) !== undefined;
-    try { await ST.handle.getFileHandle(name); return true; } catch (e) { return e.name !== 'NotFoundError'; }
+    try { await within(ST.handle.getFileHandle(name), READ_MS); return true; } catch (e) { return e.name !== 'NotFoundError'; }
   };
   const reconcileCatalog = () => enqueue(async () => {
     const c = await catLoad();
+    const gone = [];
     for (const k of Object.keys(c.items)) {
-      if (!(await fileExists(c.items[k].file))) delete c.items[k];
+      const x = c.items[k];
+      if (await fileExists(x.file)) continue;
+      delete c.items[k];
+      if (x.pin) gone.push({ id: x.id, name: x.name });
     }
     await catSave();
+    await queueRedownloads(gone);
   });
   const TEMP_MAX = 20;
 
@@ -918,6 +941,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     await fileRemove(x.file);
     delete c.items[id];
     await catSave();
+    if (x.pin) scheduleBackup(1500);
   };
   const dlGet = id => enqueue(async () => {
     const c = await catLoad(), x = c.items[id];
@@ -944,6 +968,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     await fileWrite(file, ct);
     c.items[d.id] = { id: d.id, name: typeof d.name === 'string' ? d.name.slice(0, 200) : '', ver: String(d.ver), bytes: plain.length, pin: !!(d.pin || (old && old.pin)), at: Date.now(), file };
     await catSave();
+    if (c.items[d.id].pin) scheduleBackup(1500);
     await evictTemp();
   };
   const dlPut = d => enqueue(async () => {
@@ -957,7 +982,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   });
   const dlPin = (id, pin) => enqueue(async () => {
     const c = await catLoad();
-    if (c.items[id]) { c.items[id].pin = pin; await catSave(); }
+    if (c.items[id]) { c.items[id].pin = pin; await catSave(); scheduleBackup(1500); }
   });
   const dlDel = id => enqueue(async () => {
     if (ST.mode === 'folder' && !(await fsPerm(false))) return;
@@ -970,65 +995,150 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   });
 
   const BK_NAME = 'hnotes-backup.json';
-  let BK = null;
+  let BK = null, BKBAD = false, bkTold = false, dlPlanned = false;
   const ownerId = async () => {
     const p = await dbGet('kv', 'pack');
     return p && typeof p.wm === 'string' ? p.wm : '';
   };
-  const backupWrite = async () => {
-    if (ST.mode !== 'folder' || !(await fsPerm(false))) return;
-    const owner = await ownerId();
-    if (!owner) return;
-    const all = await dbAll('prog');
-    const body = { owner, saved: Date.now(), lecs: all };
-    const text = JSON.stringify(Object.assign({}, body, { sig: await sha256(JSON.stringify(body)) }));
-    await fileWrite(BK_NAME, enc.encode(text));
-  };
-  let BKBAD = false, bkTold = false;
   const say = (key, extra) => { try { HNDash.say(key, extra); } catch (e) {} };
-  const BUILD = '20261211c';
+  const BUILD = '20261211d';
   const announceBuild = () => {
     if (get('hn_build') === BUILD) return;
     put('hn_build', BUILD);
     say('toastBuild', ' ' + BUILD);
   };
+  const uniqueById = list => {
+    const seen = {};
+    return list.filter(x => x && !seen[x.id] && (seen[x.id] = true));
+  };
+  const pinnedItems = async () => {
+    const c = await catLoad();
+    return Object.keys(c.items).map(k => c.items[k]).filter(x => x.pin).map(x => ({ id: x.id, name: x.name }));
+  };
+  const redlList = async () => {
+    const r = await dbRead('cfg', 'redl');
+    if (!r.ok && await dbAlive()) throw new Error('storage');
+    return r.value || [];
+  };
+  const queueRedownloads = async items => {
+    if (!items.length) return;
+    const queued = await redlList();
+    await dbPut('cfg', 'redl', uniqueById(queued.concat(items.map(x => ({ id: x.id, name: String(x.name).slice(0, 200) })))));
+  };
   const backupLoad = async () => {
     if (BK !== null || ST.mode !== 'folder' || !(await fsPerm(false))) return;
+    let raw;
+    try { raw = await fileRead(BK_NAME); } catch (e) { if (e.name === 'NotFoundError') BK = {}; return; }
     try {
-      const o = JSON.parse(dec.decode(await fileRead(BK_NAME)));
+      const o = JSON.parse(dec.decode(raw));
       const sig = o.sig;
       delete o.sig;
       BKBAD = !(sig && sig === (await sha256(JSON.stringify(o))));
       BK = BKBAD ? {} : o;
-    } catch (e) { BKBAD = e.name === 'SyntaxError'; BK = {}; }
+    } catch (e) { BKBAD = true; BK = {}; }
+  };
+  const backupWrite = async () => {
+    if (ST.mode !== 'folder' || !(await fsPerm(false))) return;
+    const owner = await ownerId();
+    if (!owner) return;
+    await backupLoad();
+    const prog = await dbAllStrict('prog');
+    if (BK === null || !prog) return;
+    const kept = BK.owner === owner ? BK : {};
+    const downloads = uniqueById((await pinnedItems()).concat(await redlList(), dlPlanned ? [] : kept.downloads || []));
+    const body = { owner, saved: Date.now(), lecs: Object.assign({}, kept.lecs, prog), downloads };
+    const text = JSON.stringify(Object.assign({}, body, { sig: await sha256(JSON.stringify(body)) }));
+    await fileWrite(BK_NAME, enc.encode(text));
+    BK = body;
+    BKBAD = false;
   };
   const backupVerdict = owner => {
     if (BKBAD) return 'toastBackupBad';
     return BK.owner && BK.owner !== owner ? 'toastBackupOther' : '';
   };
-  const restoreRun = async () => {
-    await enqueue(backupLoad).catch(() => {});
-    const owner = await ownerId();
-    if (!owner || !BK) return;
-    const verdict = backupVerdict(owner);
-    if (verdict) {
-      if (!bkTold) { bkTold = true; say(verdict); }
-      return;
-    }
+  const restoreLecs = async () => {
     if (!BK.lecs) return;
-    const have = await dbAll('prog');
+    const have = await dbAllStrict('prog');
+    if (!have) return;
     let restored = 0;
     for (const id of Object.keys(BK.lecs)) {
       if (!have[id] && okLid(id) && BK.lecs[id] && typeof BK.lecs[id] === 'object') { await dbPut('prog', id, BK.lecs[id]); restored++; }
     }
     if (restored) say('toastRestored');
   };
+  const FOREIGN = /^l[0-9a-f]{24}\.hn$/;
+  const listFolder = () => within((async () => {
+    const names = [];
+    for await (const n of ST.handle.keys()) names.push(n);
+    return names;
+  })(), READ_MS);
+  const isForeign = async name => {
+    let raw;
+    try { raw = await fileRead(name); } catch (e) { return false; }
+    try { await decryptBytes(raw); return false; } catch (e) { return e.name === 'OperationError'; }
+  };
+  const sweepForeign = async () => {
+    if (ST.mode !== 'folder' || ST.lost) return;
+    let names;
+    try { names = await listFolder(); } catch (e) { return; }
+    const c = await catLoad();
+    const own = new Set(Object.keys(c.items).map(k => c.items[k].file));
+    for (const n of names) {
+      if (FOREIGN.test(n) && !own.has(n) && await isForeign(n)) await fileRemove(n);
+    }
+  };
+  const planRedownloads = async () => {
+    const c = await catLoad();
+    if (!Object.keys(c.items).length) {
+      await enqueue(sweepForeign).catch(() => {});
+      await queueRedownloads(uniqueById((BK.downloads || []).filter(x => x && okLid(x.id) && typeof x.name === 'string')));
+    }
+    dlPlanned = true;
+  };
+  const REDL_TRIES = 2;
+  let redlBusy = false;
+  const redlRun = async () => {
+    if (redlBusy) return;
+    redlBusy = true;
+    try {
+      let queue = await redlList();
+      if (!queue.length) return;
+      say('toastRedl', ' (' + queue.length + ')');
+      let tries = 0;
+      while (queue.length) {
+        const next = queue[0];
+        const c = await catLoad();
+        const r = c.items[next.id] ? 'ok' : await downloadById(next.id, next.name);
+        if (r === 'offline' || r === 'relogin' || r === 'folder') return;
+        if (r !== 'ok' && ++tries < REDL_TRIES) continue;
+        tries = 0;
+        queue = queue.slice(1);
+        await dbPut('cfg', 'redl', queue);
+        tellPage({ hn: 'dl-changed' });
+        await wait(500);
+      }
+      say('toastRedlDone');
+    } catch (e) {} finally { redlBusy = false; }
+  };
+  const restoreRun = async () => {
+    await enqueue(backupLoad).catch(() => {});
+    const owner = await ownerId();
+    if (!owner) return;
+    const verdict = BK ? backupVerdict(owner) : '';
+    if (verdict) {
+      if (!bkTold) { bkTold = true; say(verdict); }
+    } else if (BK) {
+      await restoreLecs();
+      await planRedownloads();
+    }
+    redlRun();
+  };
   let restoring = null;
-  const restoreProg = () => restoring || (restoring = restoreRun().finally(() => { restoring = null; }));
+  const restoreProg = () => restoring || (restoring = restoreRun().catch(() => {}).finally(() => { restoring = null; }));
   let backupT = 0;
-  const scheduleBackup = () => {
+  const scheduleBackup = (ms = 20000) => {
     clearTimeout(backupT);
-    backupT = setTimeout(() => { enqueue(backupWrite).catch(() => {}); }, 20000);
+    backupT = setTimeout(() => { enqueue(backupWrite).catch(() => {}); }, ms);
   };
 
   const flushGrant = async () => {
@@ -1076,10 +1186,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     return true;
   };
   const afterStorage = async () => {
-    if (ST.mode === 'folder' && ST.perm === 'granted') {
-      enqueue(sweepTomb).catch(() => {});
-      restoreProg();
-    }
+    if (ST.mode === 'folder' && ST.perm === 'granted') enqueue(sweepTomb).catch(() => {});
+    if (ST.mode !== 'folder' || ST.perm === 'granted') restoreProg();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   };
   const probeFolder = h => within((async () => {
@@ -1090,30 +1198,31 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     if ((await (await f.getFile()).text()) !== 'ok') throw new Error('probe');
     try { await h.removeEntry(PROBE); } catch (e) {}
   })(), PROBE_MS * 2);
+  const settleStorage = async replacing => {
+    $('fold').hidden = true;
+    if (replacing) {
+      resumeApp();
+      await reconcileCatalog();
+      scheduleBackup();
+    } else start();
+    afterStorage();
+  };
   $('fBtn').addEventListener('click', async () => {
     let h;
     try { h = await window.showDirectoryPicker({ id: 'hnotes', mode: 'readwrite' }); } catch (e) { return; }
     try { await probeFolder(h); } catch (e) { F.fails++; paintFold(); return; }
     const replacing = ST.lost;
     ST.mode = 'folder'; ST.handle = h; ST.perm = 'granted'; ST.lost = false;
-    BK = null; BKBAD = false; bkTold = false; folderSeen = Date.now();
+    BK = null; BKBAD = false; bkTold = false; dlPlanned = false; folderSeen = Date.now();
     await dbPut('handles', 'folder', h);
     await dbPut('cfg', 'stmode', 'folder');
-    $('fold').hidden = true;
-    if (replacing) resumeApp();
-    else start();
-    if (replacing) { await reconcileCatalog(); scheduleBackup(); }
-    afterStorage();
+    await settleStorage(replacing);
   });
   $('fSkip').addEventListener('click', async () => {
     const replacing = ST.lost;
     ST.mode = 'idb'; ST.handle = null; ST.lost = false;
     await dbPut('cfg', 'stmode', 'idb');
-    $('fold').hidden = true;
-    if (replacing) resumeApp();
-    else start();
-    if (replacing) await reconcileCatalog();
-    afterStorage();
+    await settleStorage(replacing);
   });
   $('fLang').addEventListener('click', () => { setLang(LANG === 'ar' ? 'en' : 'ar'); paintFold(); });
   document.addEventListener('visibilitychange', () => {
@@ -1411,6 +1520,22 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     } catch (x) {}
     return false;
   };
+  const pageWindow = () => { const f = frameHost.firstChild; return f && f.contentWindow; };
+  const underFrame = (root, src) => {
+    try {
+      let w = src;
+      for (let i = 0; i < 6 && w; i++) {
+        if (w === root) return true;
+        if (w.parent === w) return false;
+        w = w.parent;
+      }
+    } catch (x) {}
+    return false;
+  };
+  const tellPage = m => {
+    if (!PAGE.win) return;
+    try { PAGE.win.postMessage(m, PAGE.origin === 'null' ? '*' : PAGE.origin); } catch (x) {}
+  };
   const reply = (e, m) => { try { e.source.postMessage(m, e.origin === 'null' ? '*' : e.origin); } catch (x) {} };
   const mirrorState = () => {
     const st = {};
@@ -1430,6 +1555,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
       return;
     }
     if (!fromOurFrame(e.source)) return;
+    if (underFrame(pageWindow(), e.source)) { PAGE.win = e.source; PAGE.origin = e.origin; }
     if (PL.open && PL.frame && e.source === PL.frame.contentWindow) {
       if (d.hn === 'engine-exit') closePlayer();
       else if (d.hn === 'engine-back-result') { if (PL.back) PL.back(!!d.handled); }

@@ -1050,9 +1050,9 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   const say = (key, extra) => { try { HNDash.say(key, extra); } catch (e) {} };
   let storageToldAt = 0;
   const reportStorage = e => {
-    if (!e || e.code !== 'storage' || Date.now() - storageToldAt < 60000) return;
+    if (!e || (e.code !== 'storage' && e.code !== 'full') || Date.now() - storageToldAt < 60000) return;
     storageToldAt = Date.now();
-    say('toastStorage');
+    say(e.code === 'full' ? 'toastRecFull' : 'toastStorage');
   };
   const BUILD = '20261212a';
   const announceBuild = () => {
@@ -1314,7 +1314,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
       if (typeof v !== 'string') return;
       const prev = PR.rec[k];
       PR.rec[k] = v;
-      if (recSize(PR.rec) > REC_MAX) { if (prev === undefined) delete PR.rec[k]; else PR.rec[k] = prev; return; }
+      if (recSize(PR.rec) > REC_MAX) {
+        if (prev === undefined) delete PR.rec[k]; else PR.rec[k] = prev;
+        reportStorage({ code: 'full' });
+        return;
+      }
     } else if (op === 'del') delete PR.rec[k];
     PR.dirty = true;
     clearTimeout(PR.t);
@@ -1345,7 +1349,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   };
   async function checkEngine() {
     if (PL.open || navigator.onLine === false) return;
-    if (Date.now() - (Number(get('hn_ec')) || 0) < 7 * 86400000) return;
+    if (Date.now() - (Number(get('hn_ec')) || 0) < 86400000) return;
     let text;
     try {
       const r = await fetch('engine.html', { cache: 'no-cache' });
@@ -1522,19 +1526,47 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     if (x.same) return { same: true, ver: x.ver };
     return { data: x.gz ? await gunzip(x.data) : x.data, ver: x.ver };
   };
+  // how long a local copy is trusted before the server is asked whether a newer version exists
+  const LEC_CHECK_MS = 3 * 3600000, LEC_CHECK_WAIT = 4000;
+  const lecChecked = async id => { const m = await dbGet('kv', 'lchk2'); return m && typeof m === 'object' ? Number(m[id]) || 0 : 0; };
+  const lecStamp = async (id, at) => {
+    const m = await dbGet('kv', 'lchk2'), o = m && typeof m === 'object' ? m : {};
+    o[id] = at || Date.now();
+    await dbPut('kv', 'lchk2', o);
+  };
   const openById = async (id, spec, name) => {
     if (PL.open) return true;
     const c = await catLoad(), x = c.items[id];
     let data = null;
     if (x) { const r = await dlGet(id); if (r) data = r.data; }
-    if (data === null) {
+    if (data !== null && navigator.onLine !== false && Date.now() - (await lecChecked(id)) >= LEC_CHECK_MS) {
+      // we have a local copy: ask the server (cheap "same" answer) whether a newer version exists.
+      // If this check does not succeed we retry in 30 minutes, so a bad connection never slows every opening.
+      await lecStamp(id, Date.now() - LEC_CHECK_MS + 1800000).catch(() => {});
+      let settled = false;
+      const apply = r => {
+        if (r.same) { lecStamp(id).catch(() => {}); return null; }
+        if (typeof r.data === 'string' && r.data.charAt(0) === '{') {
+          lecStamp(id).catch(() => {});
+          if (r.ver) dlPut({ id, ver: String(r.ver), data: r.data, name: name || (x && x.name) || '', pin: !!(x && x.pin) }).catch(() => {});
+          return r.data;
+        }
+        return null;
+      };
+      const check = fetchLecture(id, x.ver).then(r => { if (settled) { apply(r); return null; } return apply(r); }, () => null);
+      const timeout = new Promise(res => setTimeout(() => res(null), LEC_CHECK_WAIT));
+      const fresh = await Promise.race([check, timeout]);
+      settled = true;
+      if (typeof fresh === 'string') data = fresh;
+    } else if (data === null) {
       if (navigator.onLine === false) return 'offline';
       try {
-        const r = await fetchLecture(id, x ? x.ver : '');
-        if (r.same && x) { const q = await dlGet(id); if (q) data = q.data; }
-        else if (typeof r.data === 'string') {
+        // the local copy is missing or unreadable: ask for the full text (never send a version we cannot read)
+        const r = await fetchLecture(id, '');
+        if (typeof r.data === 'string') {
           data = r.data;
-          if (r.ver) dlPut({ id, ver: String(r.ver), data: r.data, name: name || '', pin: false }).catch(() => {});
+          if (r.ver) dlPut({ id, ver: String(r.ver), data: r.data, name: name || (x && x.name) || '', pin: !!(x && x.pin) }).catch(() => {});
+          lecStamp(id).catch(() => {});
         }
       } catch (e) { return failCode(e); }
     }
@@ -1549,6 +1581,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
       const r = await fetchLecture(id, '');
       if (typeof r.data !== 'string' || !r.ver) return 'error';
       await dlPut({ id, ver: String(r.ver), data: r.data, name: name || '', pin: true });
+      lecStamp(id).catch(() => {});
       return 'ok';
     } catch (e) { return failCode(e); }
   };
@@ -1559,6 +1592,20 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     offline: () => navigator.onLine === false,
     dlState: id => { const x = CAT && CAT.items[id]; return x ? (x.pin ? 'pinned' : 'temp') : 'none'; },
     openLecture: openById,
+    notify: async on => {
+      try {
+        if (!('serviceWorker' in navigator)) return 'unsupported';
+        const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]);
+        if (!reg) return 'unsupported';
+        if (!on) { if (reg.periodicSync) await reg.periodicSync.unregister('hn-remind').catch(() => {}); return 'off'; }
+        if (!('Notification' in window) || !reg.periodicSync) return 'unsupported';
+        let perm = Notification.permission;
+        if (perm === 'default') perm = await Notification.requestPermission();
+        if (perm !== 'granted') return 'denied';
+        await reg.periodicSync.register('hn-remind', { minInterval: 12 * 3600000 });
+        return 'ok';
+      } catch (e) { return 'unsupported'; }
+    },
     download: downloadById,
     pin: id => dlPin(id, true),
     del: id => dlDel(id)
@@ -1607,7 +1654,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
     if (d.hn === 'ready') {
       if (ready || failed) return;
       ready = true; clearTimeout(timer);
-      if (isStandalone()) setTimeout(checkEngine, 4000);
+      setTimeout(checkEngine, 4000);
       if (palOk(d.pal) && d.pal.id !== ID.pal.id) { ID = Object.assign({}, ID, { pal: d.pal }); dbPut('cfg', 'main', Object.assign({}, ID, { label: labelOf() })); applyIdentity(); }
       onSiteReady();
       return;

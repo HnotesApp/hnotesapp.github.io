@@ -61,6 +61,9 @@
       toastRestored: 'تمت استعادة تقدّمك من النسخة الاحتياطية',
       toastBackupOther: 'النسخة الاحتياطية في هذا المجلد تخص حساباً آخر',
       toastBackupBad: 'النسخة الاحتياطية في هذا المجلد تالفة ولا يمكن استعادتها',
+      toastRecFull: 'سجل هذه المحاضرة امتلأ ولن يُحفظ المزيد من تقدّمك فيها',
+      toastNotifyNo: 'لم نتمكن من تفعيل الإشعارات على هذا الجهاز. ستظهر التذكيرات داخل التطبيق فقط',
+      remNote: 'تظهر التذكيرات داخل التطبيق، وعلى أندرويد قد تصلك أيضاً كإشعار',
       learnedTitle: 'أحسنت اليوم!',
       learnedUp: n => 'تحسّن مستواك في ' + n + ' سؤالاً',
       learnedWeak: n => n + ' أسئلة تستحق مراجعة قريبة',
@@ -124,6 +127,9 @@
       toastRestored: 'Your progress was restored from the backup',
       toastBackupOther: 'The backup in this folder belongs to another account',
       toastBackupBad: 'The backup in this folder is damaged and cannot be restored',
+      toastRecFull: 'This lecture’s record is full and more of your progress will not be saved',
+      toastNotifyNo: 'Notifications could not be enabled on this device. Reminders will show inside the app only',
+      remNote: 'Reminders show inside the app, and on Android you may also get a notification',
       learnedTitle: 'Great work today!',
       learnedUp: n => 'Your level improved on ' + n + ' questions',
       learnedWeak: n => n + ' questions deserve a review soon',
@@ -375,17 +381,22 @@
     syncGuard();
   };
 
-  async function loadLedger() {
-    const v = await API.dbGet('cfg', 'days');
-    ledger = v && v.c ? v : { c: {} };
+  // the ledger is read from storage once; after that the in-memory copy is the source of truth
+  // (re-reading it in compute() could replace it with an older copy and lose the latest answers)
+  let ledgerP = null;
+  const ensureLedger = () => ledgerP || (ledgerP = API.dbGet('cfg', 'days').then(v => { ledger = v && v.c ? v : { c: {} }; }));
+  async function loadLedger() { await ensureLedger(); }
+  function writeLedger() {
+    clearTimeout(ledgerT);
+    ledgerT = 0;
+    const keys = Object.keys(ledger.c).sort();
+    while (keys.length > K.streakCap) delete ledger.c[keys.shift()];
+    API.dbPut('cfg', 'days', ledger);
   }
   function saveLedger() {
     clearTimeout(ledgerT);
-    ledgerT = setTimeout(() => {
-      const keys = Object.keys(ledger.c).sort();
-      while (keys.length > K.streakCap) delete ledger.c[keys.shift()];
-      API.dbPut('cfg', 'days', ledger);
-    }, 400);
+    if (document.hidden) { writeLedger(); return; }
+    ledgerT = setTimeout(writeLedger, 400);
   }
   const recSig = rec => {
     const p = C.parseRec(rec), q = {};
@@ -413,6 +424,7 @@
       await remSave();
     }
     if (add > 0) {
+      await ensureLedger();
       const day = C.dayKey(Date.now());
       ledger.c[day] = (ledger.c[day] || 0) + add;
       saveLedger();
@@ -426,7 +438,12 @@
     REM.s = v && typeof v === 'object' ? v : { on: null, bed: 23, ev: [], shown: [], last: null, ign: 0, pause: 0 };
     return REM.s;
   }
-  const remSave = () => API.dbPut('cfg', 'rem', REM.s);
+  const remSave = () => { if (REM.s) REM.s.lang = L(); return API.dbPut('cfg', 'rem', REM.s); };
+  // asks the shell to (un)register background notifications; must be called straight from the tap
+  const notifyAsk = on => {
+    if (!API.notify) return;
+    Promise.resolve(API.notify(on)).then(r => { if (on && (r === 'denied' || r === 'unsupported')) toast(T().toastNotifyNo); }).catch(() => {});
+  };
   const isQuiet = (hr, bed) => ((hr - bed + 24) % 24) < QUIET_HOURS;
   const nearBed = (hr, bed) => ((bed - hr + 24) % 24) <= 3;
   const circ = (a, b) => Math.min((a - b + 24) % 24, (b - a + 24) % 24);
@@ -452,9 +469,10 @@
       if (s.ign >= 3) { s.pause = now + 7 * DAYMS; s.ign = 0; }
     }
   }
-  function remDecide(D, now) {
+  function remDecide(D, now, swShown) {
     const s = REM.s;
     if (s.on !== true || s.pause > now) return null;
+    if ((swShown || []).some(t => C.dayKey(t) === C.dayKey(now))) return null;
     const hr = new Date(now).getHours();
     if (isQuiet(hr, s.bed) || D.st.todayCount >= GOAL) return null;
     const day = C.dayKey(now);
@@ -471,7 +489,8 @@
     const s = await remEnsure(), now = Date.now();
     remResolve(now);
     if (!REM.card) {
-      const why = remDecide(D, now);
+      const sw = await API.dbGet('cfg', 'remsw');
+      const why = remDecide(D, now, sw && Array.isArray(sw.shown) ? sw.shown : []);
       if (why) {
         s.shown.push(now);
         s.shown = s.shown.filter(t => now - t < 14 * DAYMS);
@@ -485,6 +504,7 @@
     const t = T();
     clearSheet();
     const chips = t.sleepOpts.map((label, i) => h('button', { class: 'btn blue', type: 'button', text: label, onclick: async () => {
+      notifyAsk(true);
       const s = await remEnsure();
       s.on = true; s.bed = BED_CHOICES[i]; s.pause = 0; s.ign = 0;
       await remSave();
@@ -495,6 +515,7 @@
       h('div', { class: 'sh', role: 'dialog', 'aria-label': t.sleepTitle, dir: L() === 'ar' ? 'rtl' : 'ltr' },
         h('div', { class: 'mascot' }, ico('mascot')), h('h3', { text: t.sleepTitle }), h('p', { text: t.sleepSub }), chips,
         h('button', { class: 'btn ghost', type: 'button', text: t.sleepNo, onclick: async () => {
+          notifyAsk(false);
           const s = await remEnsure();
           s.on = false;
           await remSave();
@@ -706,6 +727,7 @@
     if (rs) {
       const on = rs.on === true;
       const sw = h('button', { class: 'ibtn' + (on ? ' ok' : ''), type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', text: on ? t.remOn : t.remOff, onclick: async () => {
+        notifyAsk(!on);
         rs.on = !on;
         if (rs.on) { rs.pause = 0; rs.ign = 0; }
         REM.card = null;
@@ -714,7 +736,8 @@
       } });
       box.append(h('div', { class: 'card' },
         h('div', { style: 'display:flex;align-items:center;gap:10px' }, h('div', { class: 'sec grow', style: 'margin:0', text: t.remTitle }), sw),
-        on ? h('button', { class: 'ibtn', style: 'margin-top:10px', type: 'button', text: t.remBed(rs.bed) + ' · ' + t.remChange, onclick: sleepSheet }) : null));
+        on ? h('button', { class: 'ibtn', style: 'margin-top:10px', type: 'button', text: t.remBed(rs.bed) + ' · ' + t.remChange, onclick: sleepSheet }) : null,
+        h('p', { class: 'mini', style: 'margin-top:10px', text: t.remNote })));
     }
     return box;
   }
@@ -863,7 +886,10 @@
   }
 
   window.HNDash = {
-    init(api) { API = api; ensureDom(); },
+    init(api) {
+      API = api; ensureDom();
+      document.addEventListener('visibilitychange', () => { if (document.hidden && ledgerT) writeLedger(); });
+    },
     autoShow, gate, onPop, relabel, saveMeta, before, track, after,
     say(key, extra) { const msg = T()[key]; if (msg) toast(msg + (extra || '')); }
   };

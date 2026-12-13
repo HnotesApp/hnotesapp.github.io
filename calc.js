@@ -25,7 +25,9 @@
     streakCap: 400,
     dayShiftHours: 4,
     freezeEvery: 7,
-    secondsPerQuestion: 45
+    secondsPerQuestion: 45,
+    recallMax: 4,
+    retryGapMs: 12 * 3600000
   };
 
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -67,11 +69,29 @@
       m.q[q.id] = { t: type, d: diff === 'hard' ? 'h' : 'm', s: sec, k: type === 'mcq' && Array.isArray(q.options) ? q.options.length : 0 };
       m.nq++;
     };
+    const secs = db && db.lecture && Array.isArray(db.lecture.sections) ? db.lecture.sections : [];
+    const secIds = new Set(secs.map(s => (s && typeof s.id === 'string' ? s.id : '')).filter(Boolean));
+    // exam questions: all of them are shown by the engine
     qs.forEach(q => {
-      if (q && q.type === 'case' && Array.isArray(q.questions)) q.questions.forEach(s => add(s, q));
+      if (!q || q.scope === 'recall') return;
+      if (q.type === 'case' && Array.isArray(q.questions)) q.questions.forEach(s => add(s, q));
       else add(q, null);
     });
-    const secs = db && db.lecture && Array.isArray(db.lecture.sections) ? db.lecture.sections : [];
+    // recall questions: the engine shows only the English list (or Arabic if none), max RECALL_MAX per lecture section
+    const rc = {};
+    const addR = (q, parent, secId, lang) => {
+      if (!q || typeof q.id !== 'string' || typeof secId !== 'string' || !secIds.has(secId) || (lang !== 'ar' && lang !== 'en')) return;
+      const e = rc[secId] || (rc[secId] = { ar: [], en: [] });
+      e[lang].push({ q, parent });
+    };
+    qs.forEach(q => { if (q && q.scope === 'recall' && q.type !== 'case') addR(q, null, q.sectionId, q.lang); });
+    qs.forEach(q => {
+      if (q && q.scope === 'recall' && q.type === 'case' && Array.isArray(q.questions)) q.questions.forEach(s => addR(s, q, q.sectionId, q.lang));
+    });
+    Object.keys(rc).forEach(sid => {
+      const list = rc[sid].en.length ? rc[sid].en : rc[sid].ar;
+      list.slice(0, K.recallMax).forEach(x => add(x.q, x.parent));
+    });
     m.ns = secs.length;
     m.secs = secs.map(s => (s && typeof s.id === 'string' ? s.id : '')).filter(Boolean);
     m.st = {};
@@ -110,7 +130,13 @@
 
   function questionState(q, meta) {
     const g = guessOf(meta);
-    const ev = attempts(q).filter(a => a[4] !== 1);
+    // an attempt made after the answer was revealed counts only when enough time has passed since the previous attempt
+    const all = attempts(q), hole = num(q.n) > all.length;
+    const ev = all.filter((a, i) => {
+      if (a[4] !== 1) return true;
+      if (i === 0 || (i === 1 && hole)) return false;
+      return a[0] - all[i - 1][0] >= K.retryGapMs;
+    });
     if (!ev.length) return null;
     let m = K.prior, h = K.half0, prev = null;
     ev.forEach(a => {
@@ -215,7 +241,7 @@
       sections,
       weakIds: weak,
       reviewIds,
-      complete: sum.ns > 0 && sum.secsDone >= sum.ns && cov >= 0.8,
+      complete: sum.ns > 0 ? (sum.secsDone >= sum.ns && cov >= 0.8) : (sum.nq > 0 && cov >= 0.8),
       firstAcc: sum.firstAcc
     };
   }

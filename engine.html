@@ -749,7 +749,7 @@ const I18N = {
     lecStartHere: 'ابدأ من هنا', stepOf: 'الخطوة {i} من {n}', recallQOf: 'سؤال {i} من {n} في هذا الجزء', retryQ: 'إعادة المحاولة',
     matchHintA: 'اختر ما يقابله من القائمة A.', matchHintB: 'اختر ما يقابله من القائمة B.', matchClear: 'مسح كل الروابط', vModelPh: 'مجسم ثلاثي الأبعاد',
     'tnote.matching': 'سؤال واحد = قائمة كاملة منفصلة (A و B)، وسؤالان = قائمتان.',
-    errWrongLbl: 'المعلومة التالية ذُكرت خطأً في المحاضرة:', errFixLbl: 'التصحيح العلمي ولماذا هي خطأ:', errSrcLbl: 'المصدر للتصحيح العلمي هو:',
+    errWrongLbl: 'خطأ علمي شائع:', errFixLbl: 'التوضيح العلمي:',
     home: 'الرئيسية', exit: 'خروج', closedTab: 'يمكنك الآن إغلاق التبويب', start: 'ابدأ اختبارك', untitled: '(بدون عنوان)',
     cfgTitle: 'إعداد الاختبار', secMode: 'نوع الاختبار', secDiff: 'مستوى الصعوبة', secCount: 'عدد الأسئلة',
     modeTest: 'اختبار', modeExam: 'امتحان', modeHint: 'اختر نوع الاختبار.',
@@ -847,7 +847,7 @@ const I18N = {
     lecStartHere: 'Start from here', stepOf: 'Step {i} of {n}', recallQOf: 'Question {i} of {n} in this part', retryQ: 'Try again',
     matchHintA: 'Now pick its match from list A.', matchHintB: 'Now pick its match from list B.', matchClear: 'Clear all links', vModelPh: '3D model',
     'tnote.matching': 'One question = one complete separate list (A and B); two questions = two lists.',
-    errWrongLbl: 'The following information was stated incorrectly in the lecture:', errFixLbl: 'The scientific correction and why it is wrong:', errSrcLbl: 'The source for the scientific correction is:',
+    errWrongLbl: 'A common scientific misconception:', errFixLbl: 'The scientific clarification:',
     home: 'HOME', exit: 'Exit', closedTab: 'You can now close this tab', start: 'Start your test', untitled: '(Untitled)',
     cfgTitle: 'Test setup', secMode: 'Test type', secDiff: 'Difficulty', secCount: 'Number of questions',
     modeTest: 'Test', modeExam: 'Exam', modeHint: 'Choose the test type.',
@@ -4412,8 +4412,7 @@ function renderBlock(b, secId, k) {
     case 'visual': return h('div', { class: 'blk-vis', dataset: fo }, b.title ? bh('h4', null, b.title) : null, vizNode(b, secId, k));
     case 'lecture_error': return h('div', { class: 'lec-err', role: 'note' },
       h('div', null, errLbl('errWrongLbl'), bh('span', { class: 'wrong' }, b.wrongStatement)),
-      h('div', null, errLbl('errFixLbl'), bh('span', { class: 'fix' }, b.correction)),
-      h('div', null, errLbl('errSrcLbl'), h('span', { class: 'src', dir: 'auto', text: b.source })));
+      h('div', null, errLbl('errFixLbl'), bh('span', { class: 'fix' }, b.correction)));
   }
   return null;
 }

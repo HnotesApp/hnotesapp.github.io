@@ -1349,7 +1349,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
   };
   async function checkEngine() {
     if (PL.open || navigator.onLine === false) return;
-    if (Date.now() - (Number(get('hn_ec')) || 0) < 86400000) return;
+    if (Date.now() - (Number(get('hn_ec')) || 0) < 1800000) return;
     let text;
     try {
       const r = await fetch('engine.html', { cache: 'no-cache' });

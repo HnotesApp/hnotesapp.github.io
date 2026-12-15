@@ -196,8 +196,9 @@ details summary{cursor:pointer;color:var(--royal);font-weight:600;margin-top:10p
 .fb.ok{background:var(--okbg);border-color:var(--ok);color:#0f4d35}
 .fb.bad{background:var(--badbg);border-color:var(--bad);color:#6f211c}
 .fb div{margin-top:6px}
-.actions{margin-top:var(--pad);display:flex}
-.actions .btn{width:100%}
+.actions{margin-top:var(--pad);display:flex;gap:var(--gap)}
+.actions .btn{flex:1 1 0}
+.actions .btn.primary{flex:2 1 0}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:var(--gap);margin:var(--pad) 0}
 .stat{padding:var(--gap);text-align:center;border:1px solid var(--line);border-radius:var(--r);background:var(--white)}
 .stat b{display:block;font-size:var(--fs-xl);color:var(--deep)}
@@ -236,7 +237,6 @@ details summary{cursor:pointer;color:var(--royal);font-weight:600;margin-top:10p
 @media (min-width:44rem){
   .btnrow{flex-direction:row}
   .btnrow .btn{flex:1}
-  .actions .btn{width:auto;min-width:14rem;margin-inline-start:auto}
 }
 .vz{margin:var(--gap) 0;color:var(--ink);font-size:var(--fs-sm);line-height:1.6;min-width:0}
 .vz-detail{display:block;color:var(--muted);font-size:var(--fs-xs);font-weight:400}
@@ -2160,8 +2160,8 @@ function actionBar(u, locked) {
   const bar = h('div', { class: 'actions' });
   if (test && !locked) { if (!AUTO_SUBMIT.has(u.baseType)) bar.append(btn(t('confirm'), submitCurrent, !isComplete(u, draft))); }
   else if (test) {
-    bar.append(btn(lbl, advance));
     if (S.phase !== 'recall' && u.sectionId && App.registry.lecture && App.registry.lecture.sections.some(x => x.id === u.sectionId)) bar.append(h('button', { type: 'button', class: 'btn', dataset: { fid: 'explain' }, onClick: () => explainMe(u) }, t('explainMe')));
+    bar.append(btn(lbl, advance));
   }
   else bar.append(btn(lbl, locked ? advance : submitCurrent, !locked && !isComplete(u, draft)));
   return bar;

@@ -443,8 +443,11 @@ ul.blk-list>li.mk-r::before{right:.3em}
 .vlbl.r3 small.vlar{font-size:10.5px}
 .vlead circle.hd{fill:none;stroke:var(--vink);stroke-width:1.6;stroke-opacity:.75}
 .vlbl.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold);font-weight:600}
-.vlbl.sel{max-width:min(72%,300px);white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
-.vlbl.sel .vlt,.vlbl.sel small{white-space:normal;overflow:visible;text-overflow:clip}
+.vlbl.mz{font-weight:600}
+.vlbl.cp{font-size:10.5px;line-height:1.25;padding:2px 5px 2px 6px;border-inline-start-width:3px;white-space:normal}
+.vlbl.cp .vlt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:break-word;text-align:start}
+.vlbl.cp small{font-size:9.5px}
+.vlbl.cp small.vlar{font-size:10px;line-height:1.35}
 .vlbl.off{display:none}
 .vtip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:4px 9px;border-radius:6px;opacity:0;transition:opacity .12s;white-space:nowrap;z-index:5;direction:ltr}
 .vtip .vtar{font-size:11.5px;line-height:1.6;opacity:.9;direction:rtl;unicode-bidi:isolate;text-align:left;letter-spacing:0}
@@ -4700,6 +4703,7 @@ const Viewer = (function () {
   let M = null, cur = null, gl = null, canvas, stage, svg, layer, tip, cap, gz, gx, prog, U = {}, W = 2, H = 2, proj = null, view = null, eye = [0, 0, 10];
   let dirty = true, raf = 0, anim = null, dragging = false, failed = null, dockBox = null, overlay = null, panelEl = null, ro = null, lastT = 0, lastKey = '';
   let openState = null, LB = [], cache = new Map(), bad = new Set(), pw = 2, ph = 2, pickTex, pickRB, pickFB, loading = false, pendingFocus = null, hoverT = 0, hoverPos = null;
+  let mar = { l: 0, r: 0, t: 0, b: 0 }, lay = null, layKey = '', lbVer = 0;
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const nrm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -4825,12 +4829,14 @@ const Viewer = (function () {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, c.bi); gl.drawElements(gl.TRIANGLES, c.idx.length, gl.UNSIGNED_SHORT, 0);
     }
   }
-  const fitDist = () => { const k = Math.tan(FOV / 2), a = Math.min(1, W / H); return (M ? M.fitR : 5) / Math.sin(Math.atan(k * a)) * 1.08; };
+  const fa = () => { const cw = (stage && stage.clientWidth) || W, ch = (stage && stage.clientHeight) || H; return Math.max(0.2, Math.min(cw - mar.l - mar.r, ch - mar.t - mar.b) / ch); };
+  const fitDist = () => { const k = Math.tan(FOV / 2), a = fa(); return (M ? M.fitR : 5) / Math.sin(Math.atan(k * a)) * 1.08; };
   function updateMats() {
     const cp = Math.cos(cam.phi), d = [cp * Math.sin(cam.theta), Math.sin(cam.phi), cp * Math.cos(cam.theta)];
     eye = [cam.target[0] + d[0] * cam.dist, cam.target[1] + d[1] * cam.dist, cam.target[2] + d[2] * cam.dist];
     view = lookAt(eye, cam.target, [0, 1, 0]);
     proj = persp(FOV, W / H, Math.max(E() * 0.01, cam.dist - E() * 1.1), cam.dist + E() * 1.3);
+    if (mar.l || mar.r || mar.t || mar.b) { const cw = (stage && stage.clientWidth) || W, ch = (stage && stage.clientHeight) || H; proj[8] = -(mar.l - mar.r) / cw; proj[9] = (mar.t - mar.b) / ch; }
   }
   const clampDist = d => Math.max(E() * 0.23, Math.min(Math.max(E() * 5.5, fitDist() * 1.5), d));
   function goTo(th, ph2, d, tg, dur) {
@@ -4858,7 +4864,7 @@ const Viewer = (function () {
   function faceTo(P, close) {
     const dv = sub(P.center, M.center), dl = Math.hypot(dv[0], dv[1], dv[2]); let th = cam.theta, ph2 = cam.phi;
     if (dl > E() * 0.06) { th = Math.atan2(dv[0], dv[2]); ph2 = Math.max(-0.75, Math.min(0.75, Math.asin(dv[1] / dl))); }
-    const fit = Math.max(E() * 0.45, P.radius / (Math.tan(FOV / 2) * Math.min(1, W / H)) * (close ? 1.5 : 2.6));
+    const fit = Math.max(E() * 0.45, P.radius / (Math.tan(FOV / 2) * fa()) * (close ? 1.5 : 2.6));
     goTo(th, ph2, close ? fit : Math.min(cam.dist, fit), P.center.slice(), 700);
   }
   function focusOn(P) { faceTo(P, true); }
@@ -4867,7 +4873,7 @@ const Viewer = (function () {
     if (!ps.length) return { c: M.center.slice(), d: fitDist() };
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; ps.forEach(P => { for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P.lo[k]); hi[k] = Math.max(hi[k], P.hi[k]); } });
     const r = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
-    return { c: lo.map((v, k) => (v + hi[k]) / 2), d: Math.max(E() * 0.45, r / (Math.tan(FOV / 2) * Math.min(1, W / H)) * 1.5) };
+    return { c: lo.map((v, k) => (v + hi[k]) / 2), d: Math.max(E() * 0.45, r / (Math.tan(FOV / 2) * fa()) * 1.5) };
   }
   function clipPlane() { const c = S.clip, n = [0, 0, 0]; n[c.axis] = c.flip ? -1 : 1; return [n[0], n[1], n[2], c.flip ? -c.pos : c.pos]; }
   function commonUniforms() { gl.uniformMatrix4fv(U.uProj, false, proj); gl.uniformMatrix4fv(U.uView, false, view); gl.uniform1f(U.uClipOn, S.clip.on ? 1 : 0); gl.uniform4fv(U.uClip, clipPlane()); }
@@ -4935,10 +4941,12 @@ const Viewer = (function () {
       pill.addEventListener('dblclick', e => { e.stopPropagation(); focusOn(P); });
       svg.append(line, dotc); layer.append(pill); LB.push({ P, a: { p: a.slice(0, 3), n: a.slice(3, 6) }, pill, line, dotc, w: 0, hh: 0, was: false, miss: 0 });
     }));
-    refreshLabelText();
+    lbVer++; layKey = ''; refreshLabelText();
   }
   function refreshLabelText() {
+    const hs = new Set();
     for (const L of LB) {
+      if (!hs.has(L.P.id)) { hs.add(L.P.id); L.P.host = L; }
       const en = nmEn(L.P), ar = nmAr(L.P), enAr = AR_RE.test(en);
       L.pill.replaceChildren(h('span', { class: 'vlt', dir: enAr ? 'rtl' : 'ltr', lang: enAr ? 'ar' : 'en' }, en)); L.pill.title = ar ? en + '\n' + ar : en; obsKey = '';
       if (S.arSub && ar) L.pill.append(h('small', { class: 'vlar', dir: 'rtl', lang: 'ar' }, ar));
@@ -4948,7 +4956,7 @@ const Viewer = (function () {
   }
   function toScreen(p) {
     const v = mulV(view, p), wc = proj[11] * v[2] + proj[15]; if (wc <= 0.01) return null;
-    const x = proj[0] * v[0], y = proj[5] * v[1] + proj[9] * v[2], rc = stage.getBoundingClientRect();
+    const x = proj[0] * v[0] + proj[8] * v[2], y = proj[5] * v[1] + proj[9] * v[2], rc = stage.getBoundingClientRect();
     return { x: (x / wc * 0.5 + 0.5) * rc.width, y: (0.5 - y / wc * 0.5) * rc.height };
   }
   let occ = null, occT = 0, occTimer = 0, occWait = false;
@@ -4981,22 +4989,133 @@ const Viewer = (function () {
     if (key === obsKey) return obs;
     obsKey = key; obs = [];
     const sr = stage.getBoundingClientRect();
-    stage.querySelectorAll('.vzoom,.vgizmo,.vviewbar,.vcap').forEach(el => {
+    [...stage.querySelectorAll('.vzoom,.vgizmo,.vviewbar,.vcap'), ...(stage.closest('.vmodel') ? stage.closest('.vmodel').querySelectorAll('.vexpand') : [])].forEach(el => {
       const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
       obs.push({ l: r.left - sr.left, r: r.right - sr.left, t: r.top - sr.top, b: r.bottom - sr.top });
     });
     return obs;
   }
-  function band(x0, x1, rc, m) {
-    let top = m, bot = rc.h - m;
-    for (const o of obstacles(rc)) { if (o.r <= x0 || o.l >= x1) continue; if ((o.t + o.b) / 2 < rc.h / 2) top = Math.max(top, o.b + 6); else bot = Math.min(bot, o.t - 6); }
-    return [top, Math.max(top, bot)];
+  // ---- Label layout: names live in reserved zones around the model (never over it), one fixed slot per name. ----
+  // A zone plan is chosen once per scene (stage size, number of names, name sizes): wide/narrow stage decides top+bottom bands
+  // or side columns, whichever leaves the model largest. The camera frames the model inside the free middle area.
+  function measureAt(compact, sw) {
+    const hs = M.list.filter(P => P.host).map(P => P.host.pill), st = hs.map(p => p.classList.contains('off'));
+    hs.forEach(p => { p.classList.remove('off'); p.classList.add('mz'); p.classList.toggle('cp', compact); p.style.visibility = 'hidden'; p.style.width = sw === 'min' ? 'min-content' : ''; p.style.maxWidth = (sw === 'min' || sw === 'none') ? 'none' : sw + 'px'; });
+    const out = hs.map(p => [p.offsetWidth, p.offsetHeight]);
+    hs.forEach((p, i) => { p.classList.remove('mz'); p.style.visibility = ''; p.style.width = ''; if (st[i]) p.classList.add('off'); });
+    return out.some(a => a[0] > 0 && a[1] > 0) ? out.filter(a => a[0] > 0 && a[1] > 0) : null;
   }
-  // Labels: names sit in two columns at the stage edges (never over the model), joined to their part by a leader line.
+  function computeLayout(rc, N) {
+    const m = 8, gap = 5, pad = 6, mn = Math.min(rc.w, rc.h), ob = obstacles(rc), zero = { l: 0, r: 0, t: 0, b: 0 };
+    const nat = measureAt(false, 'none'); if (!nat) return null;
+    const natW = Math.max(60, ...nat.map(a => a[0])), natH = Math.max(24, ...nat.map(a => a[1]));
+    const swN = Math.min(natW + 2, Math.floor(Math.min(rc.w * 0.46, 240)));
+    let inT = 0, inB = 0;
+    for (const o of ob) if (o.r - o.l >= rc.w * 0.4) { if ((o.t + o.b) / 2 < rc.h / 2) inT = Math.max(inT, o.b + 6); else inB = Math.max(inB, rc.h - o.t + 6); }
+    const carve = (lo, hi, c0, c1, ax) => {
+      let iv = [[lo, hi]];
+      for (const o of ob) {
+        const o0 = ax ? o.l : o.t, o1 = ax ? o.r : o.b, p0 = ax ? o.t : o.l, p1 = ax ? o.b : o.r;
+        if (p1 <= c0 - 2 || p0 >= c1 - 1) continue;
+        const a = o0 - 6, b = o1 + 6, nx = [];
+        for (const [s, e] of iv) { if (b <= s || a >= e) { nx.push([s, e]); continue; } if (a > s) nx.push([s, a]); if (b < e) nx.push([b, e]); }
+        iv = nx;
+      }
+      return iv;
+    };
+    const mkTB = (sw, hh, compact) => {
+      const T0 = inT + 4, B1 = rc.h - inB - 4, mt = T0 + hh + pad, mb = rc.h - B1 + hh + pad;
+      const cy = (mt + rc.h - mb) / 2, half = Math.min(rc.w, rc.h - mt - mb) / 2;
+      const band = (kd, ys) => {
+        let bs = null;
+        for (const y of ys) {
+          const sl = [];
+          for (const [s, e] of carve(m, rc.w - m, y, y + hh, true)) {
+            const n = Math.floor((e - s + gap) / (sw + gap)); if (n < 1) continue;
+            const x0 = s + (e - s - (n * sw + (n - 1) * gap)) / 2;
+            for (let i = 0; i < n; i++) { const x = x0 + i * (sw + gap); sl.push({ id: kd + ':' + Math.round(x) + ':' + Math.round(y), kind: kd, x0: x, x1: x + sw, y0: y, y1: y + hh }); }
+          }
+          if (!bs || sl.length > bs.length) bs = sl;
+        }
+        return bs;
+      };
+      // each band tries to hug the model (short leader lines) and falls back to the stage edge when UI buttons are in the way
+      const slots = band('t', [Math.max(T0, cy - half - pad - hh), T0]).concat(band('b', [Math.min(B1 - hh, cy + half + pad), B1 - hh]));
+      return { type: 'tb', sw, hh, compact, slots, mar: { l: 0, r: 0, t: mt, b: mb } };
+    };
+    const mkLR = (sw, hh) => {
+      const yT = m, yB = rc.h - m, res = {};
+      for (const kd of ['l', 'r']) {
+        const offs = [0];   // a column may step inward to clear a UI button (zoom tools / compass) sitting at the stage edge
+        for (const o of ob) { if (o.r - o.l >= rc.w * 0.4) continue; const off = kd === 'l' ? o.r + 6 - m : rc.w - m - o.l + 6; if (off > 0 && off < rc.w * 0.3 && o.t < yB && o.b > yT && (kd === 'l' ? o.l < m + sw : o.r > rc.w - m - sw)) offs.push(Math.round(off)); }
+        let bs = null;
+        for (const off of offs) {
+          const x0 = kd === 'l' ? m + off : rc.w - m - sw - off, sl = [];
+          for (const [s, e] of carve(yT, yB, x0, x0 + sw, false)) {
+            const n = Math.floor((e - s + gap) / (hh + gap)); if (n < 1) continue;
+            const y0 = s + (e - s - (n * hh + (n - 1) * gap)) / 2;
+            for (let i = 0; i < n; i++) { const y = y0 + i * (hh + gap); sl.push({ id: kd + ':' + Math.round(x0) + ':' + Math.round(y), kind: kd, x0, x1: x0 + sw, y0: y, y1: y + hh }); }
+          }
+          if (!bs || sl.length > bs.sl.length) bs = { sl, off };
+        }
+        res[kd] = bs;
+      }
+      return { type: 'lr', sw, hh, compact: false, slots: res.l.sl.concat(res.r.sl), mar: { l: m + res.l.off + sw + pad, r: m + res.r.off + sw + pad, t: 0, b: 0 } };
+    };
+    const cfgs = [mkLR(swN, natH), mkTB(swN, natH, false)];
+    const mc = measureAt(true, 'min') || [[84, 30]], minSw = Math.max(64, ...mc.map(a => a[0])), avail = rc.w - 2 * m;
+    for (let n = 2; n <= 7; n++) {
+      const sw = Math.floor((avail - (n - 1) * gap) / n); if (sw >= natW) continue; if (sw < minSw) break;
+      const ms = measureAt(true, sw); if (ms) cfgs.push(mkTB(sw, Math.max(...ms.map(a => a[1])), true));
+    }
+    cfgs.forEach(c => { c.cap = c.slots.length; c.s = Math.min(rc.w - c.mar.l - c.mar.r, rc.h - c.mar.t - c.mar.b); });
+    let ok = cfgs.filter(c => c.cap && c.s >= 0.66 * mn); if (!ok.length) ok = cfgs.filter(c => c.cap && c.s >= 0.4 * mn);
+    if (!ok.length) return { type: '-', slots: [], mar: zero, sw: swN, hh: natH, compact: false };
+    const better = (a, b) => { const fa_ = a.cap >= N, fb = b.cap >= N; if (fa_ !== fb) return fa_; if (fa_) return a.s > b.s + 1 || (Math.abs(a.s - b.s) <= 1 && a.cap < b.cap); return a.cap > b.cap || (a.cap === b.cap && a.s > b.s); };
+    let bst = ok[0]; for (const c of ok) if (better(c, bst)) bst = c;
+    const prev = lay && ok.find(c => c.type === lay.type && c.sw === lay.sw && c.compact === lay.compact);
+    if (prev && prev !== bst && (prev.cap >= N) === (bst.cap >= N) && (prev.cap >= N ? prev.s >= bst.s * 0.92 : prev.cap >= bst.cap)) bst = prev;
+    return bst;
+  }
+  function syncLayout() {
+    if (!stage || !M || !LB.length) return;
+    const rc = { w: stage.clientWidth, h: stage.clientHeight }; if (rc.w < 60 || rc.h < 60) return;
+    let N = 0; if (S.labels) for (const P of M.list) if (P.vis && P.host && (S.full || S.focus.has(P.id) || S.sel === P.id)) N++;
+    obstacles(rc);
+    const key = [rc.w, rc.h, S.full, S.panelOpen, S.labels, N, S.arSub, S.latin, lbVer, obsKey].join('|');
+    if (key === layKey) return;
+    const nl = N ? computeLayout(rc, N) : { type: '-', slots: [], mar: { l: 0, r: 0, t: 0, b: 0 }, sw: 120, hh: 27, compact: false };
+    if (!nl) { setTimeout(kick, 120); return; }
+    layKey = key; lay = nl;
+    for (const L of LB) { L.pill.classList.toggle('cp', !!lay.compact); L.pill.style.maxWidth = lay.sw + 'px'; L.wv = null; }
+    applyMar(lay.mar);
+  }
+  function applyMar(n) {
+    if (mar.l === n.l && mar.r === n.r && mar.t === n.t && mar.b === n.b) return;
+    const sn = f => Math.sin(Math.atan(Math.tan(FOV / 2) * f)), f0 = fa(); mar = n; const r = sn(f0) / sn(fa());
+    if (isFinite(r) && r > 0) { cam.dist = clampDist(cam.dist * r); if (anim) { anim.a.d *= r; anim.b.d *= r; } }
+    dirty = true;
+  }
+  function slotHit(o, s, rc) {
+    const x0 = Math.max(0, Math.floor((s.x0 - 1) / rc.w * o.qw)), x1 = Math.min(o.qw, Math.ceil((s.x1 + 1) / rc.w * o.qw));
+    const y0 = Math.max(0, Math.floor((1 - (s.y1 + 1) / rc.h) * o.qh)), y1 = Math.min(o.qh, Math.ceil((1 - (s.y0 - 1) / rc.h) * o.qh));
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * o.qw + x) * 4; if (o.px[i] + o.px[i + 1] * 256 > 0) return true; }
+    return false;
+  }
+  const segX = (a, b, c, d) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+  function segRect(p, q, r) {
+    let t0 = 0, t1 = 1; const dx = q[0] - p[0], dy = q[1] - p[1];
+    for (const [pp, qq] of [[-dx, p[0] - r.x0], [dx, r.x1 - p[0]], [-dy, p[1] - r.y0], [dy, r.y1 - p[1]]]) {
+      if (pp === 0) { if (qq < 0) return false; } else { const t = qq / pp; if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } }
+    }
+    return t1 > t0;
+  }
   // Who gets a full name is decided by priority (selected > hovered > current scene > lecture rank 1 > 2 > 3 > on-screen size);
-  // every other visible part keeps a hollow dot, so no name is lost: touch/hover a part or zoom in and it earns a column slot.
+  // every other visible part keeps a hollow dot. Names are matched to the free slots so that total leader length is minimal
+  // (which removes crossings), then any leftover crossing/line-through-name is repaired or the lowest-priority name becomes a dot.
   function updateLabels() {
-    const rc = { w: stage.clientWidth, h: stage.clientHeight }, cs = toScreen(cam.target) || { x: rc.w / 2, y: rc.h / 2 }, cp = S.clip, best = {}, now = performance.now(), vl = veil(), fid = ++lf; let O = null, again = false;
+    const rc = { w: stage.clientWidth, h: stage.clientHeight }, cp = S.clip, now = performance.now(), vl = veil(); let O = null, again = false;
+    const best = {};
     for (const L of LB) {
       L.ok = false; L.sp = null;
       if (!(S.labels && L.P.vis)) continue;
@@ -5012,17 +5131,12 @@ const Viewer = (function () {
       } else L.miss = 0;
       L.s = L.f - 0.05 * Math.hypot(p[0] - L.P.center[0], p[1] - L.P.center[1], p[2] - L.P.center[2]) / L.P.radius + (L.was ? 0.08 : 0); L.ok = true; L.sp = q; if (!(L.P.id in best) || L.s > best[L.P.id]) best[L.P.id] = L.s;
     }
-    const shown = {}, cand = [];
-    for (const L of LB) {
-      const show = L.ok && L.s === best[L.P.id] && !shown[L.P.id];
-      if (show) { shown[L.P.id] = 1; cand.push({ L, P: L.P, sp: L.sp }); }
-      L.was = show;
-      L.pill.classList.add('off'); L.line.style.display = L.dotc.style.display = 'none';
-    }
-    if (!cand.length) { for (const P of M.list) P.lab = false; return again; }
-    const m = 8, gap = 5, hh0 = 27 + (S.latin ? 15 : 0) + (S.arSub ? 17 : 0), maxW = Math.min(rc.w * 0.4, 190);
-    const bL = band(m, m + maxW, rc, m), bR = band(rc.w - m - maxW, rc.w - m, rc, m), fitN = b => Math.max(0, Math.floor((b[1] - b[0] + gap) / (hh0 + gap)));
-    const per = Math.max(2, Math.min(9, Math.round(rc.w * rc.h / 40000))), nL = Math.min(per, fitN(bL)), nR = Math.min(per, fitN(bR));
+    const cm = new Map();
+    for (const L of LB) if (L.ok) { let c = cm.get(L.P.id); if (!c) cm.set(L.P.id, c = { P: L.P, list: [], bL: L }); c.list.push(L); if (L.s > c.bL.s) c.bL = L; }
+    for (const L of LB) { L.wp = L.was; L.was = false; L.pill.classList.add('off'); L.line.style.display = L.dotc.style.display = 'none'; }
+    const cand = [...cm.values()];
+    const putDot = (c, a, lab) => { const H0 = c.P.host; a.was = true; H0.dotc.style.display = ''; H0.dotc.classList.toggle('hd', !lab); H0.dotc.setAttribute('cx', a.sp.x.toFixed(1)); H0.dotc.setAttribute('cy', a.sp.y.toFixed(1)); };
+    if (!cand.length || !lay || !lay.slots.length) { for (const c of cand) putDot(c, c.bL, false); for (const P of M.list) { P.lab = false; P.slot = null; } return again; }
     const kpx = (rc.h / 2) / (Math.tan(FOV / 2) * cam.dist), mn = Math.min(rc.w, rc.h);
     for (const c of cand) {
       const P = c.P, rk = P.def.rank || 2, foc = S.focus.has(P.id);
@@ -5033,44 +5147,83 @@ const Viewer = (function () {
       c.score = sc + Math.min(1, P.radius * kpx / (0.22 * mn)) * 50 + (P.lab ? 35 : 0); c.r3 = rk === 3 && !c.pin;
     }
     cand.sort((p, q) => q.score - p.score);
-    const cap2 = nL + nR, cap3 = Math.max(2, Math.floor(cap2 * 0.35)), chosen = []; let n3 = 0;
-    for (const c of cand) { if (chosen.length >= cap2) break; if (c.r3) { if (n3 >= cap3) continue; n3++; } chosen.push(c); }
-    const Lc = [], Rc = [];
-    for (const c of chosen) { const P = c.P, dx = c.sp.x - cs.x, sd = Math.abs(dx) < rc.w * 0.06 && P.sd ? P.sd : (dx < 0 ? 'L' : 'R'); P.sd = c.sd = sd; (sd === 'L' ? Lc : Rc).push(c); }
-    const spill = (A, nA, B, nB) => { while (A.length > nA && B.length < nB) { let k = 0; for (let i = 1; i < A.length; i++) if (Math.abs(A[i].sp.x - cs.x) < Math.abs(A[k].sp.x - cs.x)) k = i; const c = A.splice(k, 1)[0]; c.P.sd = c.sd = c.sd === 'L' ? 'R' : 'L'; B.push(c); } };
-    spill(Lc, nL, Rc, nR); spill(Rc, nR, Lc, nL);
-    const trim = (A, n) => { if (A.length > n) { A.sort((p, q) => q.score - p.score); A.length = n; } };
-    trim(Lc, nL); trim(Rc, nR);
-    const on = new Map();
-    for (const A of [Lc, Rc]) for (const c of A) {
-      on.set(c.P.id, c); const L = c.L; L.pill.classList.remove('off');
-      const isSel = c.P.id === S.sel, selMax = Math.round(Math.max(maxW, Math.min(300, rc.w - 2 * m - maxW - gap)));
-      if (L.xs !== isSel || (isSel && L.xm !== selMax)) { L.xs = isSel; L.xm = selMax; L.pill.classList.toggle('sel', isSel); L.pill.style.maxWidth = isSel ? selMax + 'px' : ''; L.w = 0; c.snap = true; }
-      if (!L.w) { L.w = L.pill.offsetWidth; L.hh = L.pill.offsetHeight; }
-    }
-    const place = (A, left, b) => {
-      A.sort((p, q) => p.sp.y - q.sp.y); for (const c of A) c.ty = c.sp.y;
-      let prev = b[0]; for (const c of A) { c.ty = Math.max(c.ty, prev + c.L.hh / 2); prev = c.ty + c.L.hh / 2 + gap; }
-      let next = b[1]; for (let i = A.length - 1; i >= 0; i--) { const c = A[i]; c.ty = Math.min(c.ty, next - c.L.hh / 2); next = c.ty - c.L.hh / 2 - gap; }
-      prev = b[0]; for (const c of A) { c.ty = Math.max(c.ty, prev + c.L.hh / 2); prev = c.ty + c.L.hh / 2 + gap; }
-      for (const c of A) c.tx = left ? m + c.L.w / 2 : rc.w - m - c.L.w / 2;
-    };
-    place(Lc, true, bL); place(Rc, false, bR);
+    // slots free of any model pixel; covered slots (user zoomed/panned past the frame) are only for pinned names
+    O = O || occLive(); if (O.lk !== layKey) { O.lk = layKey; O.fm = new Map(); }
+    const free = [], soft = [];
+    for (const s of lay.slots) { let v = O.fm.get(s.id); if (v === undefined) { v = slotHit(O, s, rc); O.fm.set(s.id, v); } (v ? soft : free).push(s); }
+    const nPin = cand.reduce((a, c) => a + (c.pin ? 1 : 0), 0), useSoft = soft.slice(0, Math.max(0, nPin - free.length)), usable = free.concat(useSoft), isSoft = new Set(useSoft);
+    const cap3 = Math.max(2, Math.floor(free.length * 0.35)), chosen = []; let n3 = 0, nFree = 0;
     for (const c of cand) {
-      const L = c.L, P = c.P, lab = on.has(P.id), sp = c.sp; P.lab = lab;
-      L.dotc.style.display = ''; L.dotc.classList.toggle('hd', !lab);
-      L.dotc.setAttribute('cx', sp.x.toFixed(1)); L.dotc.setAttribute('cy', sp.y.toFixed(1));
-      L.pill.classList.toggle('sel', P.id === S.sel);
-      if (!lab) continue;
-      if (!c.snap && P.fr === fid - 1 && P.lx !== undefined) {
-        P.lx += (c.tx - P.lx) * 0.35; P.ly += (c.ty - P.ly) * 0.35;
-        if (Math.abs(c.tx - P.lx) + Math.abs(c.ty - P.ly) > 0.5) again = true; else { P.lx = c.tx; P.ly = c.ty; }
-      } else { P.lx = c.tx; P.ly = c.ty; }
-      P.fr = fid;
-      L.pill.style.transform = 'translate(' + (P.lx - L.w / 2).toFixed(1) + 'px,' + (P.ly - L.hh / 2).toFixed(1) + 'px)';
-      const ex = c.sd === 'L' ? P.lx + L.w / 2 : P.lx - L.w / 2;
-      L.line.style.display = ''; L.line.setAttribute('x1', sp.x.toFixed(1)); L.line.setAttribute('y1', sp.y.toFixed(1)); L.line.setAttribute('x2', ex.toFixed(1)); L.line.setAttribute('y2', P.ly.toFixed(1));
+      if (chosen.length >= usable.length) break;
+      if (!c.pin && nFree >= free.length) continue;
+      if (c.r3) { if (n3 >= cap3) continue; n3++; }
+      chosen.push(c); if (!c.pin) nFree++;
     }
+    for (const c of chosen) {
+      const H0 = c.P.host, isSel = c.P.id === S.sel; H0.pill.classList.remove('off');
+      if (H0.xs !== isSel) { H0.xs = isSel; H0.pill.classList.toggle('sel', isSel); H0.wv = null; }
+      if (H0.wv !== layKey || !H0.w || !H0.hh) { H0.w = H0.pill.offsetWidth; H0.hh = H0.pill.offsetHeight; if (H0.w > 0 && H0.hh > 0) H0.wv = layKey; else { H0.w = lay.sw; H0.hh = lay.hh; again = true; } }
+    }
+    const pos = (s, w, h) => {
+      const cy = (s.y0 + s.y1) / 2, cx = (s.x0 + s.x1) / 2, y = cy - h / 2; let x, ax, ay;
+      if (s.kind === 't') { x = cx - w / 2; ax = cx; ay = y + h; } else if (s.kind === 'b') { x = cx - w / 2; ax = cx; ay = y; }
+      else if (s.kind === 'l') { x = s.x0; ax = x + w; ay = cy; } else { x = s.x1 - w; ax = x; ay = cy; }
+      return { x, y, w, h, ax, ay };
+    };
+    const n = chosen.length, m2 = usable.length, C = [], A = [];
+    for (let i = 0; i < n; i++) {
+      const c = chosen[i], H0 = c.P.host; C.push([]); A.push([]);
+      for (let j = 0; j < m2; j++) {
+        const s = usable[j]; if (isSoft.has(s) && !c.pin) { C[i].push(1e6); A[i].push(0); continue; }
+        const p = pos(s, H0.w, H0.hh); let bc = 1e9, bk = 0;
+        c.list.forEach((a, k) => { const d = Math.hypot(p.ax - a.sp.x, p.ay - a.sp.y) - (a.wp ? 12 : 0); if (d < bc) { bc = d; bk = k; } });
+        C[i].push(bc + (isSoft.has(s) ? 400 : 0) + (c.P.slot === s.id ? -28 : 0) + (c.pin ? 0 : 0)); A[i].push(bk);
+      }
+    }
+    const asg = new Array(n).fill(-1), own = new Array(m2).fill(-1);
+    for (let i = 0; i < n; i++) { let bj = -1, bc = 1e5; for (let j = 0; j < m2; j++) if (own[j] < 0 && C[i][j] < bc) { bc = C[i][j]; bj = j; } if (bj >= 0) { asg[i] = bj; own[bj] = i; } }
+    for (let it = 0; it < 40; it++) {
+      let ch = false;
+      for (let i = 0; i < n; i++) {
+        if (asg[i] < 0) continue;
+        for (let j = 0; j < m2; j++) {
+          const cj = asg[i]; if (j === cj) continue; const k = own[j];
+          if (k < 0) { if (C[i][j] < 1e5 && C[i][j] < C[i][cj] - 1e-6) { own[cj] = -1; own[j] = i; asg[i] = j; ch = true; } }
+          else if (C[i][j] < 1e5 && C[k][cj] < 1e5 && C[i][j] + C[k][cj] < C[i][cj] + C[k][j] - 1e-6) { asg[i] = j; asg[k] = cj; own[j] = i; own[cj] = k; ch = true; }
+        }
+      }
+      if (!ch) break;
+    }
+    const seg = i => { const c = chosen[i], j = asg[i], H0 = c.P.host, p = pos(usable[j], H0.w, H0.hh), a = c.list[A[i][j]]; return { a: [a.sp.x, a.sp.y], b: [p.ax, p.ay], p, an: a }; };
+    for (let pass = 0; pass < 12; pass++) {
+      let sw = false;
+      for (let i = 0; i < n; i++) for (let k = i + 1; k < n; k++) {
+        if (asg[i] < 0 || asg[k] < 0) continue; const s1 = seg(i), s2 = seg(k);
+        if (segX(s1.a, s1.b, s2.a, s2.b) && C[i][asg[k]] < 1e5 && C[k][asg[i]] < 1e5) { const t = asg[i]; asg[i] = asg[k]; asg[k] = t; sw = true; }
+      }
+      if (!sw) break;
+    }
+    for (let it = 0; it < n + 2; it++) {
+      let drop = -1;
+      for (let i = 0; i < n && drop < 0; i++) for (let k = 0; k < n && drop < 0; k++) {
+        if (i === k || asg[i] < 0 || asg[k] < 0) continue;
+        const s1 = seg(i), p = seg(k).p;
+        if (segRect(s1.a, s1.b, { x0: p.x - 1, y0: p.y - 1, x1: p.x + p.w + 1, y1: p.y + p.h + 1 })) {
+          const pi = chosen[i].pin, pk = chosen[k].pin; if (pi && pk) continue;
+          drop = pi ? k : pk ? i : (chosen[i].score < chosen[k].score ? i : k);
+        }
+      }
+      if (drop < 0) break; asg[drop] = -1;
+    }
+    const lab = new Set();
+    for (let i = 0; i < n; i++) {
+      if (asg[i] < 0) continue;
+      const c = chosen[i], H0 = c.P.host, sg = seg(i); lab.add(c.P.id); c.P.slot = usable[asg[i]].id;
+      H0.pill.style.transform = 'translate(' + sg.p.x.toFixed(1) + 'px,' + sg.p.y.toFixed(1) + 'px)';
+      H0.line.style.display = ''; H0.line.setAttribute('x1', sg.a[0].toFixed(1)); H0.line.setAttribute('y1', sg.a[1].toFixed(1)); H0.line.setAttribute('x2', sg.b[0].toFixed(1)); H0.line.setAttribute('y2', sg.b[1].toFixed(1));
+      putDot(c, sg.an, true);
+    }
+    for (const c of cand) { const H0 = c.P.host; c.P.lab = lab.has(c.P.id); if (!c.P.lab) { c.P.slot = null; H0.pill.classList.add('off'); putDot(c, c.bL, false); } }
     return again;
   }
   function drawGizmo() {
@@ -5202,7 +5355,7 @@ const Viewer = (function () {
       if (u >= 1) anim = null; dirty = true; more = true;
     }
     if (S.auto && !dragging && !anim) { cam.theta += dt * 0.00045; dirty = true; more = true; }
-    if (dirty) { dirty = false; render(); if (updateLabels()) { dirty = true; more = true; } if (S.full) drawGizmo(); }
+    if (dirty) { dirty = false; syncLayout(); render(); if (updateLabels()) { dirty = true; more = true; } if (S.full) drawGizmo(); }
     if (more) raf = requestAnimationFrame(frame);
   }
   const seg = (items, curV, fn) => h('div', { class: 'vseg' }, items.map(([k, label]) => h('button', { type: 'button', class: k === curV ? 'on' : '', onClick: () => fn(k), text: label })));
@@ -5313,7 +5466,7 @@ const Viewer = (function () {
   function refreshLang() {
     paintTools();
     if (overlay) { overlay._warn.textContent = warnText(); overlay._shrink.textContent = t('viewerShrink'); overlay._title.textContent = titleText(); setPanelState(); refreshPanel(); }
-    updateWarn(); updateCaption(); if (stage && M) { refreshLabelText(); kick(); }
+    updateWarn(); updateCaption(); if (stage && M) { lbVer++; refreshLabelText(); kick(); }
   }
   document.addEventListener('keydown', e => {
     if (!overlay || !M) return; const tg = e.target; if (/INPUT|TEXTAREA|SELECT/.test((tg || {}).tagName) && tg.type !== 'checkbox') return;

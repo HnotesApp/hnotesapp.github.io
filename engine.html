@@ -2357,9 +2357,23 @@ function lineSpans(t, lines, x, lh, gap, extra) {
     t.append(sv('tspan', a, l));
   });
 }
+// One <text> per line (grouped in a <g>) instead of several <tspan>s inside a single <text>.
+// A single <text> holding English (ltr) and Arabic (rtl) tspans is laid out by Chrome as ONE bidi paragraph;
+// on some Android phones the last letters of the English lines are then thrown to the wrong place.
+// Separate <text> elements make every line its own tiny paragraph, so there is nothing to mis-order.
+function lineTexts(gAttrs, lines, x, y0, lh, gap, anchor, extra) {
+  const g = sv('g', gAttrs); let y = y0;
+  lines.forEach((l, i) => {
+    if (i) y += lh + (lines.sep === i ? gap : 0);
+    const a = Object.assign({ x, y, 'text-anchor': anchor || 'middle' }, extra || null);
+    if (lines.langs) { a.direction = lines.langs[i] === 'ar' ? 'rtl' : 'ltr'; a.lang = lines.langs[i]; }
+    g.append(sv('text', a, l));
+  });
+  return g;
+}
 function sideLabel(lines, x, cy, anchor) {
-  const gap = lines.sep != null ? 4 : 0, t = sv('text', { x, y: cy - ((lines.length - 1) * 14 + gap) / 2 + 4, 'text-anchor': anchor, class: 'svg-t small halo' });
-  lineSpans(t, lines, x, 14, gap); return t;
+  const gap = lines.sep != null ? 4 : 0;
+  return lineTexts({ class: 'svg-t small halo' }, lines, x, cy - ((lines.length - 1) * 14 + gap) / 2 + 4, 14, gap, anchor);
 }
 function errLbl(key) {
   if (!BIL()) return h('span', { class: 'lbl', text: t(key) });
@@ -2745,9 +2759,7 @@ const Visuals = (function () {
   }
   const pyrBlockH = (ls, lh) => (ls.length ? ls.length * lh + (ls.sep != null ? 4 : 0) : 0);
   function pyrText(ls, x, y, lh, cls, ink) {
-    const t = sv('text', { x, y, 'text-anchor': 'middle', class: cls, style: 'fill:' + ink });
-    lineSpans(t, ls, x, lh, ls.sep != null ? 4 : 0, { 'dominant-baseline': 'central' });
-    return t;
+    return lineTexts({ class: cls, style: 'fill:' + ink }, ls, x, y, lh, ls.sep != null ? 4 : 0, 'middle', { 'dominant-baseline': 'central' });
   }
   const CHART_MIN = 0.65;
   const pageScale = (cw, W) => Math.min(1, Math.max(CHART_MIN, ((cw > 0 ? cw : Math.max(120, innerWidth - 34)) - 1) / W));
@@ -2989,8 +3001,7 @@ const Visuals = (function () {
       return { ls: out, sz, lh: Math.round(sz * 1.27) };
     }
     const txt = (f, x, cy, cls, ink) => {
-      const t = sv('text', { x, y: cy - pyrBlockH(f.ls, f.lh) / 2 + f.lh / 2, 'text-anchor': 'middle', class: cls, style: 'fill:' + ink + ';font-size:' + f.sz + 'px' });
-      lineSpans(t, f.ls, x, f.lh, f.ls.sep != null ? 4 : 0, { 'dominant-baseline': 'central' }); return t;
+      return lineTexts({ class: cls, style: 'fill:' + ink + ';font-size:' + f.sz + 'px' }, f.ls, x, cy - pyrBlockH(f.ls, f.lh) / 2 + f.lh / 2, f.lh, f.ls.sep != null ? 4 : 0, 'middle', { 'dominant-baseline': 'central' });
     };
     const inkOf = bgs => (Math.min(...bgs.map(b => CE.contrast(M.ink, b))) >= 4.5 ? M.ink : CE.inkOn(bgs).ink);
     const build = (src, lv, p) => { const n = { src, lv, p, kids: [] }; n.kids = (src.children || []).map(c => build(c, lv + 1, n)); n.ext = Math.max(lv ? STEP : DH + 16, n.kids.reduce((a, k) => a + k.ext, 0)); return n; };
@@ -3915,8 +3926,7 @@ const Visuals = (function () {
       return { ls: out, sz, lh: Math.round(sz * 1.27) };
     }
     const txt = (f, x, cy, cls, ink) => {
-      const t = sv('text', { x, y: cy - pyrBlockH(f.ls, f.lh) / 2 + f.lh / 2, 'text-anchor': 'middle', class: cls, style: 'fill:' + ink + ';font-size:' + f.sz + 'px' });
-      lineSpans(t, f.ls, x, f.lh, f.ls.sep != null ? 4 : 0, { 'dominant-baseline': 'central' }); return t;
+      return lineTexts({ class: cls, style: 'fill:' + ink + ';font-size:' + f.sz + 'px' }, f.ls, x, cy - pyrBlockH(f.ls, f.lh) / 2 + f.lh / 2, f.lh, f.ls.sep != null ? 4 : 0, 'middle', { 'dominant-baseline': 'central' });
     };
     const paint = c => (CE.contrast(M.ink, c) >= 4.5 ? { fill: c, ink: M.ink } : (r => ({ fill: r.bgs[0], ink: r.ink }))(CE.inkOn([c])));
     const title = ctx && ctx.title, hasT = !!(title && biOf(title).length);
